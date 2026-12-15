@@ -29,6 +29,19 @@ starts a fresh coordinator session that begins by reading this file.
   - Ownership note: Renderer construction (`src/render/Renderer.cpp`) is Lane B's; the
     `MainComponent` wiring (`src/app`) is Lane C's.
   - Not yet verified: Linux build, high-DPI scaling.
+- **Phase 1 prep on `main`** (commit 917daa0): `NoteSink`/`NoteFanout` in `src/core/NoteSink.h`
+  (sources push into `MainComponent::noteFanout`, which feeds the renderer queue and, after
+  A-002, the audio engine's queue); per-lane `src/<lane>/sources.cmake`; lane connection
+  rules in `BOARD.md`; new task B-005 (no fixed FPS cap — the user has a high-refresh monitor).
+- **Phase 1 running** — three workers, each in its own worktree, branched from `main`:
+  - `lane-a-audio` (A-001–A-004), session `local_c069a011-2c74-41c0-b2db-3d431fda02aa`
+  - `lane-b-visuals` (B-005, B-001–B-004), session `local_61e0f8dd-fe3d-46d4-9849-e2bbdc3e476a`
+  - `lane-c-midi-app` (C-001, C-003, C-002, C-004), session `local_9dfc4ca9-3edf-4fb4-9a52-7a5bb35d546e`
+  - On each report: review the diff, build, run tests and `--demo`, then ask the user before
+    merging. Expect a merge conflict in `src/app/MainComponent.*` between A (`// Lane A` lines)
+    and C — resolve by keeping both. Merge order suggestion: B, then C, then A.
+  - Likely cross-lane follow-ups: renderer key-range API (C-003 → Lane B), wiring
+    `render::RenderSettings`/`Theme` and the audio settings component into C-002's window.
 - PC was reset; VS 2026 (MSVC 19.52), CMake 4.4.4, JUCE 9.0.7 in `external/JUCE` all present.
   CMake picks the VS 2026 **Build Tools** instance (`Program Files (x86)`), Community is also
   installed; both work.
