@@ -24,10 +24,34 @@ struct AudioSettings
     juce::String streamCopyDevice;              // empty = the system default output
     float streamCopyGain = 1.0f;                // linear, 0..1
 
+    // Plugin folders (A-006): every folder searched (recursively) for VST3 plugins. VST3
+    // only: other files in them (VST2 .dll etc.) are ignored. Saved as given by the user.
+    juce::StringArray pluginFolders = getDefaultPluginFolders();
+
     // --- engine-managed ---
     juce::String deviceStateXml;                // AudioDeviceManager::createStateXml(), may be empty
     juce::String pluginStateName;               // which plugin pluginState belongs to
     juce::MemoryBlock pluginState;              // getStateInformation() of that plugin
+
+    /** The standard VST3 folders of this platform (the same ones JUCE's VST3 format
+        searches by default), whether or not they exist. */
+    static juce::StringArray getStandardVst3Folders();
+
+    /** Extra folders added to the defaults if they exist (Windows: D:\Music\VST,
+        D:\Music\Ample Sound; none elsewhere). */
+    static juce::StringArray getExtraDefaultPluginFolderCandidates();
+
+    /** standard + those extras that are existing directories, without duplicates
+        (case-insensitive, trailing separators ignored). */
+    static juce::StringArray makeDefaultPluginFolders (const juce::StringArray& standard,
+                                                       const juce::StringArray& extraCandidates);
+
+    /** makeDefaultPluginFolders (getStandardVst3Folders(), getExtraDefaultPluginFolderCandidates()) */
+    static juce::StringArray getDefaultPluginFolders();
+
+    /** Adds a folder unless it's already in the list (same path, any case / trailing
+        separator). Returns true if it was added. */
+    static bool addFolderIfMissing (juce::StringArray& folders, const juce::String& folder);
 
     /** <user app data>/Glitter */
     static juce::File getSettingsFolder();

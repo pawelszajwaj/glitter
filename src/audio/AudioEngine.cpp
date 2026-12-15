@@ -3,6 +3,10 @@
 #include "audio/AudioSettingsComponent.h"
 #include "audio/PluginEditorWindow.h"
 
+#include <algorithm>
+#include <functional>
+#include <utility>
+
 namespace glitter::audio
 {
 namespace
@@ -22,11 +26,175 @@ void log (const juce::String& message)
 {
     juce::Logger::writeToLog ("audio: " + message);
 }
+
+/** An absolute path for a folder from the settings or the command line ("~" allowed). */
+juce::File toFolderFile (const juce::String& folder)
+{
+    if (folder.startsWithChar ('~') || juce::File::isAbsolutePath (folder))
+        return juce::File (folder);
+
+    return juce::File::getCurrentWorkingDirectory().getChildFile (folder);
+}
 } // namespace
+
+//==============================================================================
+/** Scans with the module lock held and remembers the files that gave no plugin. Returning
+    false makes KnownPluginList blacklist the file, so it isn't retried on every scan. */
+class AudioEngine::LockedScanner final : public juce::KnownPluginList::CustomScanner
+{
+public:
+    explicit LockedScanner (juce::CriticalSection& l) : lock (l) {}
+
+    bool findPluginTypesFor (juce::AudioPluginFormat& format,
+                             juce::OwnedArray<juce::PluginDescription>& result,
+                             const juce::String& fileOrIdentifier) override
+    {
+        {
+            const juce::ScopedLock sl (lock);
+            format.findAllTypesForFile (result, fileOrIdentifier);
+        }
+
+        if (! result.isEmpty())
+            return true;
+
+        const juce::ScopedLock sl (failedLock);
+        failed.add (fileOrIdentifier);
+        return false;
+    }
+
+    juce::StringArray takeFailedFiles()
+    {
+        const juce::ScopedLock sl (failedLock);
+        auto result = failed;
+        failed.clear();
+        return result;
+    }
+
+private:
+    juce::CriticalSection& lock;
+    juce::CriticalSection failedLock;
+    juce::StringArray failed;
+};
+
+//==============================================================================
+/** Walks the plugin folders for .vst3 files and scans the new / changed ones, one at a time,
+    through a PluginDirectoryScanner with a dead man's pedal file. */
+class AudioEngine::ScanThread final : public juce::Thread
+{
+public:
+    ScanThread (juce::KnownPluginList& listIn, juce::AudioPluginFormat& formatIn,
+                juce::Array<juce::File> foldersIn, std::function<void()> onDone)
+        : juce::Thread ("Glitter plugin scan"),
+          list (listIn), format (formatIn), folders (std::move (foldersIn)), done (std::move (onDone))
+    {
+    }
+
+    ~ScanThread() override
+    {
+        stopThread (15000);
+    }
+
+    juce::String getStatus() const
+    {
+        const juce::ScopedLock sl (statusLock);
+        return status;
+    }
+
+    juce::StringArray getScannedFiles() const
+    {
+        const juce::ScopedLock sl (statusLock);
+        return scannedFiles;
+    }
+
+    int getNumFilesFound() const noexcept     { return numFilesFound; }
+    double getStartTime() const noexcept      { return startTime; }
+
+    void run() override
+    {
+        startTime = juce::Time::getMillisecondCounterHiRes();
+        setStatus ("Scanning: looking for VST3 files in " + juce::String (folders.size()) + " folder(s)...");
+
+        // Find the .vst3 files folder by folder, so the log says what each one has. Anything
+        // that isn't a .vst3 (VST2 .dll, presets, samples...) is ignored.
+        juce::StringArray files;
+
+        for (const auto& folder : folders)
+        {
+            if (threadShouldExit())
+                break;
+
+            if (! folder.isDirectory())
+            {
+                log ("scan: " + folder.getFullPathName() + " - not found, skipped");
+                continue;
+            }
+
+            juce::FileSearchPath path;
+            path.add (folder);
+            const auto found = format.searchPathsForPlugins (path, true, false);
+
+            for (const auto& f : found)
+                files.addIfNotAlreadyThere (f, true);
+
+            log ("scan: " + folder.getFullPathName() + " - " + juce::String (found.size()) + " .vst3 file(s)"
+                 + (found.isEmpty() ? juce::String() : ": " + found.joinIntoString (", ")));
+        }
+
+        numFilesFound = files.size();
+
+        juce::PluginDirectoryScanner scanner (list, format, {}, true, getScanCrashFile(), false);
+        scanner.setFilesOrIdentifiersToScan (files); // also blacklists whatever crashed last time
+
+        for (int index = 1; ! files.isEmpty() && ! threadShouldExit(); ++index)
+        {
+            const auto next = scanner.getNextPluginFileThatWillBeScanned();
+            setStatus ("Scanning " + juce::String (juce::jmin (index, files.size())) + " / " + juce::String (files.size()) + ": " + next);
+
+            juce::String scanned;
+            const bool more = scanner.scanNextFile (true, scanned);
+
+            if (scanned.isNotEmpty())
+            {
+                const juce::ScopedLock sl (statusLock);
+                scannedFiles.add (scanned);
+            }
+
+            if (! more)
+                break;
+        }
+
+        setStatus ("Scan finishing...");
+
+        if (done != nullptr)
+            done();
+    }
+
+private:
+    juce::KnownPluginList& list;
+    juce::AudioPluginFormat& format;
+    const juce::Array<juce::File> folders;
+    std::function<void()> done;
+
+    juce::CriticalSection statusLock;
+    juce::String status;
+    juce::StringArray scannedFiles;
+    std::atomic<int> numFilesFound { 0 };
+    std::atomic<double> startTime { 0.0 };
+
+    void setStatus (const juce::String& text)
+    {
+        const juce::ScopedLock sl (statusLock);
+        status = text;
+    }
+};
 
 AudioEngine::AudioEngine()
 {
     formatManager.addFormat (std::make_unique<juce::VST3PluginFormat>());
+
+    auto scanner = std::make_unique<LockedScanner> (moduleLock);
+    lockedScanner = scanner.get();
+    knownPlugins.setCustomScanner (std::move (scanner));
 }
 
 AudioEngine::~AudioEngine()
@@ -67,6 +235,9 @@ void AudioEngine::start (const AudioOptions& opts)
                                                 : juce::String ("off"))
          + (options.streamCopy.isNotEmpty() ? " (--stream-copy)" : ""));
 
+    loadPluginCache();
+    logPluginFolders();
+
     // Open the device and load the plugin after the window is up.
     triggerAsyncUpdate();
 }
@@ -80,6 +251,13 @@ void AudioEngine::handleAsyncUpdate()
         log ("listen-only: no audio device opened, no plugin loaded");
     else
         startHostMode();
+
+    // Host mode: look for new / changed plugins in the background (fast when nothing
+    // changed). Listen-only: only when asked (--rescan-plugins or the Rescan button).
+    if ((options.rescanPlugins || deviceOpen) && ! isScanning())
+        rescanPlugins();
+
+    options.rescanPlugins = false;
 
     if (options.showSettings)
         showSettingsDialog();
@@ -104,6 +282,13 @@ void AudioEngine::shutdown()
     cancelPendingUpdate();
     stopTimer();
 
+    if (scanThread != nullptr)
+    {
+        log ("stopping the plugin scan");
+        scanThread = nullptr; // waits for the file being scanned
+        pendingPluginName.clear();
+    }
+
     settingsDialog = nullptr;
 
     stopHostMode(); // stores plugin + device state first
@@ -122,12 +307,6 @@ void AudioEngine::startHostMode()
         return;
 
     active.store (true, std::memory_order_relaxed);
-
-    if (options.rescanPlugins)
-    {
-        options.rescanPlugins = false;
-        rescanPlugins();
-    }
 
     const auto error = loadPlugin (settings.pluginName);
 
@@ -418,7 +597,7 @@ juce::AudioPluginFormat* AudioEngine::getVst3Format() const
 
 void AudioEngine::loadPluginCache()
 {
-    if (knownPlugins.getNumTypes() > 0)
+    if (knownPlugins.getNumTypes() > 0 || isScanning())
         return;
 
     if (auto xml = juce::parseXML (getPluginCacheFile()))
@@ -434,16 +613,102 @@ void AudioEngine::savePluginCache() const
     }
 }
 
+//==============================================================================
+juce::StringArray AudioEngine::getPluginFolders() const
+{
+    auto folders = settings.pluginFolders;
+
+    for (const auto& folder : options.pluginFolders)
+        AudioSettings::addFolderIfMissing (folders, toFolderFile (folder).getFullPathName());
+
+    return folders;
+}
+
+bool AudioEngine::isRunOnlyPluginFolder (const juce::String& folder) const
+{
+    auto saved = settings.pluginFolders;
+    return AudioSettings::addFolderIfMissing (saved, folder) // i.e. not a saved folder
+        && getPluginFolders().contains (folder, true);
+}
+
+juce::Array<juce::File> AudioEngine::getPluginFolderFiles() const
+{
+    juce::Array<juce::File> files;
+
+    for (const auto& folder : getPluginFolders())
+        files.addIfNotAlreadyThere (toFolderFile (folder));
+
+    return files;
+}
+
+bool AudioEngine::isInPluginFolders (const juce::String& fileOrIdentifier) const
+{
+    const juce::File file (fileOrIdentifier);
+
+    for (const auto& folder : getPluginFolderFiles())
+        if (file == folder || file.isAChildOf (folder))
+            return true;
+
+    return false;
+}
+
+void AudioEngine::logPluginFolders() const
+{
+    juce::StringArray lines;
+
+    for (const auto& folder : getPluginFolders())
+        lines.add (folder + (toFolderFile (folder).isDirectory() ? "" : " (not found)")
+                   + (isRunOnlyPluginFolder (folder) ? " (--plugin-folder, this run only)" : ""));
+
+    log ("plugin folders (VST3 only): " + (lines.isEmpty() ? juce::String ("none") : lines.joinIntoString ("; ")));
+}
+
+void AudioEngine::addPluginFolder (const juce::String& folder)
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+
+    const auto path = toFolderFile (folder).getFullPathName();
+
+    if (! AudioSettings::addFolderIfMissing (settings.pluginFolders, path))
+        return;
+
+    log ("plugin folder added: " + path);
+    logPluginFolders();
+    saveSettings();
+    sendChangeMessage();
+    rescanPlugins();
+}
+
+void AudioEngine::removePluginFolder (const juce::String& folder)
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+
+    const auto removeFrom = [&folder] (juce::StringArray& list)
+    {
+        for (int i = list.size(); --i >= 0;)
+            if (toFolderFile (list[i]) == toFolderFile (folder))
+                list.remove (i);
+    };
+
+    removeFrom (settings.pluginFolders);
+    removeFrom (options.pluginFolders);
+    log ("plugin folder removed: " + folder);
+    logPluginFolders();
+    saveSettings();
+    sendChangeMessage();
+}
+
+//==============================================================================
 std::unique_ptr<juce::PluginDescription> AudioEngine::findPlugin (const juce::String& name) const
 {
     const auto types = knownPlugins.getTypes();
 
     for (const auto& type : types)
-        if (type.isInstrument && type.name.equalsIgnoreCase (name))
+        if (type.isInstrument && type.name.equalsIgnoreCase (name) && isInPluginFolders (type.fileOrIdentifier))
             return std::make_unique<juce::PluginDescription> (type);
 
     for (const auto& type : types)
-        if (type.name.equalsIgnoreCase (name))
+        if (type.name.equalsIgnoreCase (name) && isInPluginFolders (type.fileOrIdentifier))
             return std::make_unique<juce::PluginDescription> (type);
 
     return nullptr;
@@ -453,27 +718,24 @@ void AudioEngine::scanForPlugin (const juce::String& name)
 {
     auto* format = getVst3Format();
 
-    if (format == nullptr)
+    if (format == nullptr || isScanning())
         return;
 
-    // Quick path: a bundle/file named after the plugin, e.g. "Addictive Keys.vst3".
-    const auto paths = format->getDefaultLocationsToSearch();
-
-    for (int i = 0; i < paths.getNumPaths(); ++i)
+    // Quick path: a bundle named after the plugin, e.g. "Addictive Keys.vst3", directly in
+    // one of the folders. Anything else is found by the background scan.
+    for (const auto& folder : getPluginFolderFiles())
     {
-        const auto candidate = paths[i].getChildFile (name + ".vst3");
+        const auto candidate = folder.getChildFile (name + ".vst3");
 
         if (candidate.exists())
         {
             juce::OwnedArray<juce::PluginDescription> found;
             log ("scanning " + candidate.getFullPathName());
-            knownPlugins.scanAndAddFile (candidate.getFullPathName(), false, found, *format);
+            knownPlugins.scanAndAddFile (candidate.getFullPathName(), true, found, *format);
         }
     }
 
-    if (findPlugin (name) == nullptr)
-        rescanPlugins();
-    else
+    if (findPlugin (name) != nullptr)
         savePluginCache();
 }
 
@@ -486,33 +748,173 @@ void AudioEngine::rescanPlugins()
     if (format == nullptr)
         return;
 
-    const auto paths = format->getDefaultLocationsToSearch();
-    log ("scanning all VST3 plugins in " + paths.toString());
-
-    juce::PluginDirectoryScanner scanner (knownPlugins, *format, paths, true, getScanCrashFile(), false);
-    juce::String current;
-
-    while (scanner.scanNextFile (true, current))
+    if (isScanning())
     {
+        rescanRequested = true; // folders changed mid-scan: go again afterwards
+        return;
     }
 
-    for (const auto& failed : scanner.getFailedFiles())
-        log ("could not scan " + failed);
+    loadPluginCache();
+    rescanRequested = false;
+
+    const auto folders = getPluginFolderFiles();
+    juce::StringArray names;
+
+    for (const auto& f : folders)
+        names.add (f.getFullPathName());
+
+    const auto crashed = getScanCrashFile().existsAsFile() ? getScanCrashFile().loadFileAsString().trim() : juce::String();
+
+    log ("scan started (background) in " + juce::String (folders.size()) + " folder(s): " + names.joinIntoString ("; ")
+         + (crashed.isNotEmpty() ? "; crashed during the last scan, now blacklisted: " + crashed.replace ("\n", ", ") : juce::String()));
+
+    scanThread = std::make_unique<ScanThread> (knownPlugins, *format, folders,
+                                               [safeThis = juce::WeakReference<AudioEngine> (this)]
+                                               {
+                                                   juce::MessageManager::callAsync ([safeThis]
+                                                   {
+                                                       if (auto* engine = safeThis.get())
+                                                           engine->scanFinished();
+                                                   });
+                                               });
+    scanThread->startThread (juce::Thread::Priority::low);
+    sendChangeMessage();
+}
+
+void AudioEngine::scanFinished()
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+
+    if (scanThread == nullptr)
+        return;
+
+    scanThread->waitForThreadToExit (-1); // it has finished its work; only the exit is left
+    const auto seconds = (juce::Time::getMillisecondCounterHiRes() - scanThread->getStartTime()) / 1000.0;
+    const auto numFiles = scanThread->getNumFilesFound();
+    const auto scanned = scanThread->getScannedFiles();
+    scanThread = nullptr;
+
+    const auto failed = lockedScanner->takeFailedFiles();
+
+    for (const auto& f : failed)
+        log ("scan: FAILED " + f + " - no plugin could be loaded from it; skipped from now on (blacklisted in "
+             + getPluginCacheFile().getFileName() + ")");
+
+    // Forget plugins whose files are gone.
+    for (const auto& type : knownPlugins.getTypes())
+        if (! juce::File (type.fileOrIdentifier).exists())
+        {
+            log ("scan: " + type.name + " is gone (" + type.fileOrIdentifier + "), removed from the cache");
+            knownPlugins.removeType (type);
+        }
+
+    juce::StringArray skipped;
+
+    for (const auto& f : knownPlugins.getBlacklistedFiles())
+        if (isInPluginFolders (f) && ! failed.contains (f))
+            skipped.add (juce::File (f).getFileName());
 
     savePluginCache();
-    log ("scan done: " + juce::String (knownPlugins.getNumTypes()) + " plugin(s) known");
+
+    juce::StringArray instruments, effects;
+
+    for (const auto& type : knownPlugins.getTypes())
+        if (isInPluginFolders (type.fileOrIdentifier))
+            (type.isInstrument ? instruments : effects).add (type.name + " (" + type.manufacturerName + ")");
+
+    instruments.sortNatural();
+    effects.sortNatural();
+
+    log ("scan done in " + juce::String (seconds, 1) + " s: " + juce::String (numFiles) + " .vst3 file(s), "
+         + juce::String (scanned.size()) + " scanned (new or changed" + (scanned.isEmpty() ? juce::String() : ": " + scanned.joinIntoString (", "))
+         + "), " + juce::String (failed.size()) + " failed, "
+         + juce::String (skipped.size()) + " skipped (failed or crashed before)");
+    log ("scan: instruments (listed): " + (instruments.isEmpty() ? juce::String ("none") : instruments.joinIntoString (", ")));
+    log ("scan: effects (not listed): " + (effects.isEmpty() ? juce::String ("none") : effects.joinIntoString (", ")));
+
+    if (! skipped.isEmpty())
+        log ("scan: skipped (failed or crashed before): " + skipped.joinIntoString (", "));
+
+    juce::StringArray failedNames;
+
+    for (const auto& f : failed)
+        failedNames.add (juce::File (f).getFileName());
+
+    lastScanResult = "Last scan: " + juce::String (instruments.size()) + " instrument(s), " + juce::String (effects.size())
+                   + " effect(s) (not listed) in " + juce::String (numFiles) + " .vst3 file(s), " + juce::String (seconds, 1) + " s";
+
+    if (! failedNames.isEmpty())
+        lastScanResult << "\nFailed: " << failedNames.joinIntoString (", ");
+
+    if (! skipped.isEmpty())
+        lastScanResult << (failedNames.isEmpty() ? "\n" : "; ") << "Skipped (failed before): " << skipped.joinIntoString (", ");
+
+    if (rescanRequested)
+    {
+        rescanPlugins();
+        sendChangeMessage();
+        return;
+    }
+
+    if (pendingPluginName.isNotEmpty())
+    {
+        const auto name = std::exchange (pendingPluginName, juce::String());
+
+        if (deviceOpen)
+        {
+            const auto error = loadPlugin (name);
+
+            if (error.isNotEmpty())
+                log ("plugin: " + error);
+        }
+    }
+
     sendChangeMessage();
+}
+
+juce::String AudioEngine::getScanStatus() const
+{
+    if (scanThread != nullptr)
+        return scanThread->getStatus()
+             + (pendingPluginName.isNotEmpty() ? "\n\"" + pendingPluginName + "\" loads when the scan is done" : juce::String());
+
+    return lastScanResult;
+}
+
+std::vector<AudioEngine::InstrumentInfo> AudioEngine::getAvailableInstruments() const
+{
+    std::vector<InstrumentInfo> result;
+
+    for (const auto& type : knownPlugins.getTypes())
+    {
+        if (! type.isInstrument || ! isInPluginFolders (type.fileOrIdentifier))
+            continue;
+
+        const auto duplicate = std::any_of (result.begin(), result.end(), [&type] (const InstrumentInfo& i)
+        {
+            return i.name.equalsIgnoreCase (type.name) && i.vendor.equalsIgnoreCase (type.manufacturerName);
+        });
+
+        if (! duplicate)
+            result.push_back ({ type.name, type.manufacturerName, type.fileOrIdentifier });
+    }
+
+    std::sort (result.begin(), result.end(), [] (const InstrumentInfo& a, const InstrumentInfo& b)
+    {
+        const auto byName = a.name.compareNatural (b.name);
+        return byName != 0 ? byName < 0 : a.vendor.compareNatural (b.vendor) < 0;
+    });
+
+    return result;
 }
 
 juce::StringArray AudioEngine::getAvailablePluginNames() const
 {
     juce::StringArray names;
 
-    for (const auto& type : knownPlugins.getTypes())
-        if (type.isInstrument)
-            names.addIfNotAlreadyThere (type.name);
+    for (const auto& i : getAvailableInstruments())
+        names.addIfNotAlreadyThere (i.name);
 
-    names.sortNatural();
     return names;
 }
 
@@ -535,10 +937,22 @@ juce::String AudioEngine::loadPlugin (const juce::String& name)
     {
         settings.pluginName = name;
         saveSettings();
+        sendChangeMessage();
         return {}; // listen-only or no device: loads when host mode starts
     }
 
     loadPluginCache();
+
+    if (isScanning())
+    {
+        // Loading a plugin while the scan opens modules isn't safe in JUCE: wait for it.
+        pendingPluginName = name;
+        settings.pluginName = name;
+        saveSettings();
+        log ("plugin: \"" + name + "\" loads when the plugin scan has finished");
+        sendChangeMessage();
+        return "\"" + name + "\" loads when the plugin scan has finished";
+    }
 
     if (findPlugin (name) == nullptr)
         scanForPlugin (name);
@@ -546,7 +960,11 @@ juce::String AudioEngine::loadPlugin (const juce::String& name)
     const auto description = findPlugin (name);
 
     if (description == nullptr)
-        return "\"" + name + "\" not found in " + getVst3Format()->getDefaultLocationsToSearch().toString();
+    {
+        pendingPluginName = name;
+        rescanPlugins();
+        return "\"" + name + "\" is not in the plugin cache yet; scanning the plugin folders";
+    }
 
     auto* device = deviceManager.getCurrentAudioDevice();
     const auto sampleRate = device != nullptr ? device->getCurrentSampleRate() : 48000.0;
@@ -554,7 +972,12 @@ juce::String AudioEngine::loadPlugin (const juce::String& name)
 
     const auto startTime = juce::Time::getMillisecondCounterHiRes();
     juce::String error;
-    auto instance = formatManager.createPluginInstance (*description, sampleRate, blockSize, error);
+    std::unique_ptr<juce::AudioPluginInstance> instance;
+
+    {
+        const juce::ScopedLock sl (moduleLock);
+        instance = formatManager.createPluginInstance (*description, sampleRate, blockSize, error);
+    }
 
     if (instance == nullptr)
         return "could not load \"" + name + "\": " + error;
@@ -611,6 +1034,8 @@ void AudioEngine::unloadPlugin()
     {
         storePluginState();
         player.setPlugin (nullptr);
+
+        const juce::ScopedLock sl (moduleLock); // see moduleLock
         plugin = nullptr;
         log ("plugin unloaded");
     }
@@ -668,7 +1093,7 @@ void AudioEngine::showSettingsDialog()
     }
 
     auto content = std::make_unique<AudioSettingsComponent> (*this);
-    content->setSize (540, 640);
+    content->setSize (540, 830);
 
     juce::DialogWindow::LaunchOptions launch;
     launch.dialogTitle = "Glitter audio";

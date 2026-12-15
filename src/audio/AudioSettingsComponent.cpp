@@ -25,7 +25,7 @@ AudioSettingsComponent::AudioSettingsComponent (AudioEngine& engineIn)
     pluginBox.setTextWhenNothingSelected ("(none)");
     pluginBox.onChange = [this]
     {
-        const auto name = pluginBox.getText();
+        const auto name = instrumentNames[pluginBox.getSelectedId() - 1];
 
         if (name.isNotEmpty() && name != engine.getLoadedPluginName())
         {
@@ -38,6 +38,27 @@ AudioSettingsComponent::AudioSettingsComponent (AudioEngine& engineIn)
 
     rescanButton.onClick = [this] { engine.rescanPlugins(); };
     editorButton.onClick = [this] { engine.showPluginEditor(); };
+
+    // Plugin folders (A-006)
+    for (auto* c : std::initializer_list<juce::Component*> { &foldersHeading, &folderList, &addFolderButton,
+                                                             &removeFolderButton, &scanStatusLabel })
+        addAndMakeVisible (c);
+
+    foldersHeading.setFont (juce::FontOptions (15.0f, juce::Font::bold));
+    folderList.setModel (this);
+    folderList.setRowHeight (22);
+    folderList.setOutlineThickness (1);
+    folderList.setColour (juce::ListBox::outlineColourId, juce::Colours::grey.withAlpha (0.5f));
+    scanStatusLabel.setJustificationType (juce::Justification::topLeft);
+    scanStatusLabel.setMinimumHorizontalScale (1.0f);
+    addFolderButton.onClick = [this] { chooseFolderToAdd(); };
+    removeFolderButton.onClick = [this]
+    {
+        const auto row = folderList.getSelectedRow();
+
+        if (juce::isPositiveAndBelow (row, folders.size()))
+            engine.removePluginFolder (folders[row]);
+    };
 
     // Stream copy (A-005)
     for (auto* c : std::initializer_list<juce::Component*> { &streamHeading, &streamCopyButton, &streamDeviceLabel, &streamDeviceBox,
@@ -54,22 +75,134 @@ AudioSettingsComponent::AudioSettingsComponent (AudioEngine& engineIn)
     streamGainSlider.setValue (engine.getSettings().streamCopyGain * 100.0, juce::dontSendNotification);
     streamGainSlider.onValueChange = [this] { engine.setStreamCopyGain (static_cast<float> (streamGainSlider.getValue() / 100.0)); };
 
-    setSize (540, 640);
+    setSize (540, 830);
 
     engine.addChangeListener (this);
     refresh();
-    startTimer (500); // stream-copy status line
+    startTimer (500); // stream-copy and scan status lines
 }
 
 AudioSettingsComponent::~AudioSettingsComponent()
 {
     stopTimer();
+    folderList.setModel (nullptr);
     engine.removeChangeListener (this);
 }
 
 void AudioSettingsComponent::timerCallback()
 {
     streamStatusLabel.setText ("Status: " + engine.getStreamCopyStatus(), juce::dontSendNotification);
+
+    const auto scanStatus = engine.getScanStatus();
+    scanStatusLabel.setText (scanStatus.isNotEmpty() ? scanStatus : juce::String ("Not scanned yet in this run (Rescan to look for new plugins)"),
+                             juce::dontSendNotification);
+
+    if (wasScanning != engine.isScanning())
+        refreshPlugins();
+}
+
+//==============================================================================
+int AudioSettingsComponent::getNumRows()
+{
+    return folders.size();
+}
+
+void AudioSettingsComponent::paintListBoxItem (int row, juce::Graphics& g, int width, int height, bool selected)
+{
+    if (! juce::isPositiveAndBelow (row, folders.size()))
+        return;
+
+    const auto& laf = getLookAndFeel();
+
+    if (selected)
+        g.fillAll (laf.findColour (juce::TextEditor::highlightColourId));
+
+    const auto& folder = folders[row];
+    const juce::File file (folder);
+    juce::String note;
+
+    if (! (folder.startsWithChar ('~') || juce::File::isAbsolutePath (folder)) || ! file.isDirectory())
+        note = "  (not found)";
+
+    if (engine.isRunOnlyPluginFolder (folder))
+        note += "  (--plugin-folder, this run only)";
+
+    g.setColour (laf.findColour (juce::ListBox::textColourId));
+    g.setFont (juce::FontOptions (14.0f));
+    g.drawText (folder + note, 6, 0, width - 12, height, juce::Justification::centredLeft, true);
+}
+
+void AudioSettingsComponent::selectedRowsChanged (int)
+{
+    removeFolderButton.setEnabled (juce::isPositiveAndBelow (folderList.getSelectedRow(), folders.size()));
+}
+
+void AudioSettingsComponent::chooseFolderToAdd()
+{
+    const auto start = juce::File::isAbsolutePath (folders[folderList.getSelectedRow()])
+                         ? juce::File (folders[folderList.getSelectedRow()])
+                         : juce::File::getSpecialLocation (juce::File::userHomeDirectory);
+
+    folderChooser = std::make_unique<juce::FileChooser> ("Add a folder with VST3 plugins", start);
+    folderChooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectDirectories,
+                                [safeThis = juce::Component::SafePointer<AudioSettingsComponent> (this)] (const juce::FileChooser& chooser)
+                                {
+                                    const auto folder = chooser.getResult();
+
+                                    if (safeThis != nullptr && folder != juce::File() && folder.isDirectory())
+                                        safeThis->engine.addPluginFolder (folder.getFullPathName());
+                                });
+}
+
+void AudioSettingsComponent::refreshFolders()
+{
+    const auto newFolders = engine.getPluginFolders();
+
+    if (newFolders != folders)
+    {
+        folders = newFolders;
+        folderList.updateContent();
+        folderList.deselectAllRows();
+    }
+
+    folderList.repaint();
+    selectedRowsChanged (folderList.getSelectedRow());
+}
+
+void AudioSettingsComponent::refreshPlugins()
+{
+    wasScanning = engine.isScanning();
+
+    const auto instruments = engine.getAvailableInstruments();
+    const auto current = engine.getLoadedPluginName().isNotEmpty() ? engine.getLoadedPluginName()
+                                                                   : engine.getSettings().pluginName;
+
+    pluginBox.clear (juce::dontSendNotification);
+    instrumentNames.clear();
+    int selectedId = 0;
+
+    for (const auto& i : instruments)
+    {
+        instrumentNames.add (i.name);
+        const auto id = instrumentNames.size();
+        pluginBox.addItem (i.vendor.isNotEmpty() ? i.name + "  -  " + i.vendor : i.name, id);
+
+        if (selectedId == 0 && i.name.equalsIgnoreCase (current))
+            selectedId = id;
+    }
+
+    if (selectedId == 0 && current.isNotEmpty())
+    {
+        instrumentNames.add (current);
+        selectedId = instrumentNames.size();
+        pluginBox.addItem (current + (engine.isScanning() ? "  (scanning...)" : "  (not found in the plugin folders)"), selectedId);
+    }
+
+    pluginBox.setSelectedId (selectedId, juce::dontSendNotification);
+
+    rescanButton.setButtonText (engine.isScanning() ? "Scanning..." : "Rescan");
+    rescanButton.setEnabled (! engine.isScanning());
+    timerCallback();
 }
 
 void AudioSettingsComponent::applyStreamCopyChoice()
@@ -157,18 +290,10 @@ void AudioSettingsComponent::refresh()
 {
     listenOnlyButton.setToggleState (engine.isListenOnly(), juce::dontSendNotification);
 
-    auto names = engine.getAvailablePluginNames();
-    const auto current = engine.getLoadedPluginName().isNotEmpty() ? engine.getLoadedPluginName()
-                                                                   : engine.getSettings().pluginName;
-    names.addIfNotAlreadyThere (current);
+    // The choice can be made in listen-only mode too: it is saved and loads in host mode.
+    refreshPlugins();
+    refreshFolders();
 
-    pluginBox.clear (juce::dontSendNotification);
-    pluginBox.addItemList (names, 1);
-    pluginBox.setSelectedItemIndex (names.indexOf (current), juce::dontSendNotification);
-
-    const bool hostMode = ! engine.isListenOnly();
-    pluginBox.setEnabled (hostMode);
-    rescanButton.setEnabled (hostMode);
     editorButton.setEnabled (engine.getLoadedPluginName().isNotEmpty());
 
     statusLabel.setText (engine.getDeviceDescription()
@@ -201,8 +326,20 @@ void AudioSettingsComponent::resized()
     pluginBox.setBounds (row);
 
     area.removeFromTop (6);
-    statusLabel.setBounds (area.removeFromTop (60));
+    statusLabel.setBounds (area.removeFromTop (44));
     area.removeFromTop (6);
+
+    foldersHeading.setBounds (area.removeFromTop (22));
+    row = area.removeFromTop (5 * 22 + 2);
+    auto buttons = row.removeFromRight (90);
+    row.removeFromRight (6);
+    folderList.setBounds (row);
+    addFolderButton.setBounds (buttons.removeFromTop (26));
+    buttons.removeFromTop (6);
+    removeFolderButton.setBounds (buttons.removeFromTop (26));
+    area.removeFromTop (4);
+    scanStatusLabel.setBounds (area.removeFromTop (60));
+    area.removeFromTop (8);
 
     streamHeading.setBounds (area.removeFromTop (22));
     streamCopyButton.setBounds (area.removeFromTop (26));

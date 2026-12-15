@@ -8,7 +8,77 @@ constexpr auto rootTag = "GLITTERAUDIO";
 constexpr auto deviceTag = "DEVICE";
 constexpr auto pluginStateTag = "PLUGINSTATE";
 constexpr auto streamCopyTag = "STREAMCOPY";
+constexpr auto pluginFoldersTag = "PLUGINFOLDERS";
+constexpr auto folderTag = "FOLDER";
+
+juce::String normalisedFolder (const juce::String& folder)
+{
+    auto path = folder.trim().unquoted().trim();
+
+    while (path.length() > 1 && (path.endsWithChar ('\\') || path.endsWithChar ('/'))
+           && ! path.endsWith (":\\") && ! path.endsWith (":/"))
+        path = path.dropLastCharacters (1);
+
+    return path;
+}
 } // namespace
+
+juce::StringArray AudioSettings::getStandardVst3Folders()
+{
+   #if JUCE_WINDOWS
+    const auto localAppData = juce::File::getSpecialLocation (juce::File::windowsLocalAppData).getFullPathName();
+    const auto programFiles = juce::File::getSpecialLocation (juce::File::windowsProgramFilesCommon).getFullPathName();
+    return { programFiles + "\\VST3", localAppData + "\\Programs\\Common\\VST3" };
+   #elif JUCE_MAC
+    return { "~/Library/Audio/Plug-Ins/VST3", "/Library/Audio/Plug-Ins/VST3" };
+   #else
+    return { "~/.vst3", "/usr/local/lib/vst3", "/usr/lib/vst3" };
+   #endif
+}
+
+juce::StringArray AudioSettings::getExtraDefaultPluginFolderCandidates()
+{
+   #if JUCE_WINDOWS
+    return { "D:\\Music\\VST", "D:\\Music\\Ample Sound" };
+   #else
+    return {};
+   #endif
+}
+
+bool AudioSettings::addFolderIfMissing (juce::StringArray& folders, const juce::String& folder)
+{
+    const auto path = normalisedFolder (folder);
+
+    if (path.isEmpty())
+        return false;
+
+    for (const auto& existing : folders)
+        if (normalisedFolder (existing).equalsIgnoreCase (path))
+            return false;
+
+    folders.add (path);
+    return true;
+}
+
+juce::StringArray AudioSettings::makeDefaultPluginFolders (const juce::StringArray& standard,
+                                                           const juce::StringArray& extraCandidates)
+{
+    juce::StringArray folders;
+
+    for (const auto& folder : standard)
+        addFolderIfMissing (folders, folder);
+
+    for (const auto& folder : extraCandidates)
+        if (juce::File::isAbsolutePath (normalisedFolder (folder)) && juce::File (normalisedFolder (folder)).isDirectory())
+            addFolderIfMissing (folders, folder);
+
+    return folders;
+}
+
+juce::StringArray AudioSettings::getDefaultPluginFolders()
+{
+    return makeDefaultPluginFolders (getStandardVst3Folders(), getExtraDefaultPluginFolderCandidates());
+}
 
 juce::File AudioSettings::getSettingsFolder()
 {
@@ -32,6 +102,11 @@ std::unique_ptr<juce::XmlElement> AudioSettings::toXml() const
     copy->setAttribute ("enabled", streamCopy);
     copy->setAttribute ("device", streamCopyDevice);
     copy->setAttribute ("gain", static_cast<double> (streamCopyGain));
+
+    auto* folders = xml->createNewChildElement (pluginFoldersTag);
+
+    for (const auto& folder : pluginFolders)
+        folders->createNewChildElement (folderTag)->setAttribute ("path", folder);
 
     if (auto device = juce::parseXML (deviceStateXml))
     {
@@ -65,6 +140,15 @@ AudioSettings AudioSettings::fromXml (const juce::XmlElement& xml)
         settings.streamCopy = copy->getBoolAttribute ("enabled", settings.streamCopy);
         settings.streamCopyDevice = copy->getStringAttribute ("device", settings.streamCopyDevice);
         settings.streamCopyGain = juce::jlimit (0.0f, 1.0f, static_cast<float> (copy->getDoubleAttribute ("gain", settings.streamCopyGain)));
+    }
+
+    // No <PLUGINFOLDERS> (older file) -> defaults; an empty one is the user's choice.
+    if (auto* folders = xml.getChildByName (pluginFoldersTag))
+    {
+        settings.pluginFolders.clear();
+
+        for (auto* folder : folders->getChildWithTagNameIterator (folderTag))
+            addFolderIfMissing (settings.pluginFolders, folder->getStringAttribute ("path"));
     }
 
     if (auto* holder = xml.getChildByName (deviceTag))

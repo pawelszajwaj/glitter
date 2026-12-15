@@ -12,7 +12,10 @@ namespace glitter::audio
     --buffer-size <n>      preferred device buffer size in samples
     --audio-settings       open the audio settings component in a dialog (testing)
     --plugin-editor        open the plugin's editor window once it has loaded (testing)
-    --rescan-plugins       rescan every VST3 folder before loading
+    --rescan-plugins       scan every plugin folder for new / changed VST3s at start (also in
+                           listen-only mode)
+    --plugin-folder <path> also search this folder for VST3 plugins, this run only (not saved;
+                           may be given more than once)
     --stream-copy <x>      stream copy for this run only (the saved setting is kept):
                            off | default (system default output) | an output's name or part
                            of it, e.g. "CABLE Input"
@@ -26,6 +29,7 @@ struct AudioOptions
     bool showPluginEditor = false;
     bool rescanPlugins = false;
     juce::String streamCopy;   // empty = use the saved choice; "off", "default" or a device name
+    juce::StringArray pluginFolders; // extra VST3 folders for this run
 
     static AudioOptions fromCommandLine (const juce::StringArray& args)
     {
@@ -52,6 +56,16 @@ struct AudioOptions
         options.showPluginEditor = args.contains ("--plugin-editor");
         options.rescanPlugins    = args.contains ("--rescan-plugins");
         options.streamCopy       = valueAfter ("--stream-copy").trim();
+
+        for (int i = 0; i < args.size(); ++i)
+        {
+            if (args[i] == "--plugin-folder" && i + 1 < args.size())
+                options.pluginFolders.add (args[++i].unquoted().trim());
+            else if (args[i].startsWith ("--plugin-folder="))
+                options.pluginFolders.add (args[i].fromFirstOccurrenceOf ("=", false, false).unquoted().trim());
+        }
+
+        options.pluginFolders.removeEmptyStrings();
         return options;
     }
 };
