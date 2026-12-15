@@ -107,7 +107,9 @@ isn't a JSON object is logged and skipped. A setup without `name` is named after
 
 - **theme**: a built-in theme's name (`"Aurora"`), or an object whose optional `base` names
   the built-in theme that missing fields come from (default Midnight). Fields: see
-  `Theme.h` — colours, `colouring` (`single` / `gradient` / `hands`), `palette` (4 colours),
+  `Theme.h` — colours, `colouring` (`single` / `gradient` / `hands` / `rainbow` / `velocity` /
+  `pitchClass`; V-002), `hueStart` −1–1 (turns), `hueSpan` −1–1 (rainbow), `hueSaturation` and
+  `hueBrightness` 0–1, `palette` (4 colours),
   `splitNote`, `bloomThreshold`, `bloomIntensity`.
 - **colours**: `"#RRGGBB"`, `"#RRGGBBAA"`, or `[r, g, b]` / `[r, g, b, a]` floats 0–1.
   Glitter writes the float form (exact round trip).
@@ -126,6 +128,18 @@ Layer types so far:
 | `trails` | `width` 0.1–3 (1), `brightness` 0–3 (1), `halo` 0–4 (1), `head` (true), `fadeZone` 0–1 (0.4) |
 | `particles` | `bursts` 0–4, `embers` 0–4, `speed` 0.1–3, `spread` 0.1–3, `gravity` -2–3, `size` 0.2–4 (all 1), `flare` (true); V-006: `burstsOn` (true), `embersOn` (true), `colourSource` note / custom, `customColour` colour |
 | `keyboard` | V-006, see below: `lightKeys` (true), `lightStrength` 0–1.5 (1), `colourSource` note / custom, `customColour`, `glow` (true), `glowStrength` 0–3 (1), `glowHeight` 0.2–4 (1), `keyColours` theme / custom, `whiteKeys`, `blackKeys` |
+| `elementSky` | V-003: `style` heat / caustics / strata / wind / frost / storm, `low` `high` `accent` colours, `brightness` 0–3 (1), `speed` 0–3 (1), `scale` 0.25–4 (1), `react` 0–2 (1) |
+| `elementTrails` | V-003: `shape` flame / wave / rock / wisp / crystal / bolt, `width` 0.2–3, `brightness` 0–3, `motion` 0–3, `speed` 0–3, `glow` 0–3 (all 1), `lean` -3–3 (1, wisp), `tint` colour + `tintAmount` 0–1 (0), `edge` colour, `fadeZone` 0–1 (0.4) |
+| `elementStrike` | V-003: `style` flare / ripple / quake / swirl / frost / bolt, `size` 0.2–3, `duration` 0.2–3, `brightness` 0–3 (all 1), `tint` + `tintAmount`, `accent` colour, `flash` (on), `flashThreshold` 0–1 (0.7), `afterglow` 0–2 (1), `minVelocity` 0–1 (0), `wind` -3–3 (1) |
+| `elementSparks` | V-003: `style` embers / bubbles / dust / gust / glints / arcs, `amount` 0–4, `size` 0.2–4, `speed` 0.1–3, `gravity` -2–3, `wind` -3–3, `life` 0.2–3 (all 1), `held` (on), `tint` + `tintAmount` |
+| `sky` | V-004: `top` `horizon` (quiet) and `topLit` `horizonLit` (full intensity) colours, `react` 0–2, `stars` 0–2, `sun` on/off, `sunColour`, `sunX` 0–1, `sunHeight` 0–1, `sunRise` 0–1, `sunSize` 0.2–3, `rays` 0–2 |
+| `clouds` | V-004: `cover` 0–1, `height` 0.1–1, `speed` 0–3, `size` 0.3–3, `colour`, `lit` colour, `flash` 0–2, `threshold` 0–1 |
+| `rain` | V-004: `density` 0–3, `react` 0–3, `speed` 0.3–3, `wind` -2–2, `length` 0.2–3, `colour`, `tint` 0–1, `splashes` on/off, `ripples` on/off |
+| `snow` | V-004: `density` 0–3, `react` 0–2, `size` 0.3–3, `speed` 0.2–3, `wind` -2–2, `sway` 0–3, `gust` 0–3, `glow` 0–2, `colour` |
+| `snowCap` | V-004, use with `"overlay": true`: `settle` 0–3, `melt` 0–3, `thickness` 0.02–0.5, `start` 0–1, `puffs` on/off, `glints` 0–2, `colour` |
+| `lightning` | V-004: `threshold` 0–1, `flash` 0–2, `forks` 0–6, `width` 0.3–3, `jagged` 0.05–0.6, `colour`, `noteColour` 0–1, `ambient` 0–2, `top` 0–0.8 |
+| `fog` | V-004, put after the trails: `density` 0–2, `height` 0.2–1, `speed` 0–3, `wind` -2–2, `colour`, `light` 0–3, `push` 0–3 |
+| `motes` | V-004: `density` 0–3, `stir` 0–3, `size` 0.3–3, `speed` 0–3, `rise` -1–2, `colour`, `glow` 0–2 |
 
 **The keyboard** is always drawn (sharp, between the scene and the overlay layers), so the
 `keyboard` entry is special: at most one counts, its place in the list doesn't matter,

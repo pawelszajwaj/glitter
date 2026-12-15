@@ -301,6 +301,9 @@ void Renderer::renderOpenGL()
     applyPendingSettings();
     keyboard.drain (queue);
 
+    if (settings.theme.isVelocityDependent())
+        updateNoteColours();   // velocity colouring (V-002): follows each key's latest strike
+
     // JUCE sets the viewport to the target's size in physical pixels, and binds the
     // framebuffer to draw into, before this call.
     GLint viewport[4] = {};
@@ -457,7 +460,11 @@ void Renderer::updateNoteColours() noexcept
     const int lo = layout.getLowestNote(), hi = layout.getHighestNote();
 
     for (int n = 0; n < KeyboardLayout::numNotes; ++n)
-        noteColours[static_cast<size_t> (n)] = settings.theme.getNoteColour (n, lo, hi);
+    {
+        const auto& key = keyboard.getKey (n);
+        const auto velocity = key.pressCount > 0 ? key.velocity : Theme::typicalVelocity;
+        noteColours[static_cast<size_t> (n)] = settings.theme.getNoteColour (n, lo, hi, velocity);
+    }
 }
 
 void Renderer::updateLayout (float width, float height, float scale)
