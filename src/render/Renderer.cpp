@@ -79,6 +79,20 @@ RenderSettings Renderer::getSettings() const
     return pendingSettings;
 }
 
+void Renderer::setKeyRange (int lowestNote, int highestNote)
+{
+    const bool valid = lowestNote >= 0 && highestNote < KeyboardLayout::numNotes && lowestNote < highestNote
+                       && ! KeyboardLayout::isBlackKey (lowestNote) && ! KeyboardLayout::isBlackKey (highestNote);
+
+    if (! valid)
+    {
+        jassertfalse;
+        return;
+    }
+
+    pendingKeyRange.store ((lowestNote << 8) | highestNote, std::memory_order_release);
+}
+
 void Renderer::timerCallback()
 {
     // Debug-only hotkeys: F8 toggles VSync, F7 cycles the built-in themes. Polled so they
@@ -252,6 +266,15 @@ void Renderer::applyPendingSettings()
             settings = pendingSettings;
         }
 
+        updateNoteColours();
+    }
+
+    const auto range = pendingKeyRange.exchange (-1, std::memory_order_acquire);
+
+    if (range >= 0)
+    {
+        layout.setRange (range >> 8, range & 0xff);
+        lastWidth = 0.0f;   // re-layout: the key height depends on how many keys there are
         updateNoteColours();
     }
 

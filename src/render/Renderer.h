@@ -55,6 +55,10 @@ public:
     /** The settings last passed to setSettings(). Any thread. */
     RenderSettings getSettings() const;
 
+    /** Sets which keys are drawn, from the next frame on. Both ends must be white keys, e.g.
+        88 keys = 21..108, 76 = 28..103, 61 = 36..96; anything else is ignored. Any thread. */
+    void setKeyRange (int lowestNote, int highestNote);
+
     /** Frames per second, measured over the last half second. Any thread. */
     float getFramesPerSecond() const noexcept { return framesPerSecond.load (std::memory_order_relaxed); }
 
@@ -81,6 +85,7 @@ private:
     mutable juce::SpinLock settingsLock;
     RenderSettings pendingSettings;
     std::atomic<bool> settingsChanged { true };
+    std::atomic<int> pendingKeyRange { -1 };   // (lowest << 8) | highest, -1 = no change
 
     // GL thread only:
     RenderSettings settings;
