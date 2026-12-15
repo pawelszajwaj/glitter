@@ -55,7 +55,7 @@
 | A-002 | Scan VST3s, load a plugin, feed it MIDI | done | lane-a-audio | A-001 |
 | A-003 | Plugin editor window + plugin state save/restore | done | lane-a-audio | A-002 |
 | A-004 | Listen-only mode (audio engine fully off) | done | lane-a-audio | A-001 |
-| A-005 | Stream copy: second audio output for Discord/OBS | todo | — | A-002 |
+| A-005 | Stream copy: second audio output for Discord/OBS | in progress | a-005-worker | A-002 |
 
 - **A-001** *Done when:* Focusrite USB ASIO selectable, buffer size choosable, choice survives
   restart.
