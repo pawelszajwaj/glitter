@@ -1,5 +1,6 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include "app/AppOptions.h"
 #include "app/MainComponent.h"
 
 namespace glitter
@@ -7,11 +8,11 @@ namespace glitter
 class MainWindow final : public juce::DocumentWindow
 {
 public:
-    explicit MainWindow (const juce::String& name)
+    MainWindow (const juce::String& name, const AppOptions& options)
         : DocumentWindow (name, juce::Colours::black, DocumentWindow::allButtons)
     {
         setUsingNativeTitleBar (true);
-        setContentOwned (new MainComponent(), true);
+        setContentOwned (new MainComponent (options), true);
         setResizable (true, true);
         centreWithSize (getWidth(), getHeight());
         setVisible (true);
@@ -35,12 +36,27 @@ public:
 
     void initialise (const juce::String&) override
     {
-        mainWindow = std::make_unique<MainWindow> (getApplicationName());
+        const auto options = AppOptions::fromCommandLine (getCommandLineParameterArray());
+
+       #if JUCE_DEBUG
+        // Debug builds log to %TEMP%/Glitter/glitter-debug.log (demo events, etc.).
+        const auto logFile = juce::File::getSpecialLocation (juce::File::tempDirectory)
+                                 .getChildFile ("Glitter").getChildFile ("glitter-debug.log");
+        logFile.deleteFile();
+        logger = std::make_unique<juce::FileLogger> (logFile, "Glitter debug log"
+                                                     + juce::String (options.demo ? " (--demo)" : ""));
+        juce::Logger::setCurrentLogger (logger.get());
+       #endif
+
+        mainWindow = std::make_unique<MainWindow> (getApplicationName(), options);
     }
 
     void shutdown() override
     {
         mainWindow = nullptr;
+
+        juce::Logger::setCurrentLogger (nullptr);
+        logger = nullptr;
     }
 
     void systemRequestedQuit() override
@@ -49,6 +65,7 @@ public:
     }
 
 private:
+    std::unique_ptr<juce::FileLogger> logger;
     std::unique_ptr<MainWindow> mainWindow;
 };
 } // namespace glitter

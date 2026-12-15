@@ -1,10 +1,24 @@
 #include "MainComponent.h"
 
+#include "core/DemoNoteSource.h"
+
 namespace glitter
 {
-MainComponent::MainComponent()
+MainComponent::MainComponent (const AppOptions& options)
 {
     setSize (1280, 720);
+
+    if (options.demo)
+    {
+        noteSource = std::make_unique<DemoNoteSource>();
+        noteSource->start (noteQueue);
+    }
+}
+
+MainComponent::~MainComponent()
+{
+    if (noteSource != nullptr)
+        noteSource->stop();
 }
 
 void MainComponent::paint (juce::Graphics& g)

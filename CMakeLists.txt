@@ -23,6 +23,7 @@ add_subdirectory("${GLITTER_JUCE_DIR}" "${CMAKE_BINARY_DIR}/JUCE" EXCLUDE_FROM_A
 # ---- Sources -----------------------------------------------------------------
 # src/core depends on juce_core only, so the test executable can compile it too.
 set(GLITTER_CORE_SOURCES
+    src/core/DemoNoteSource.cpp
     src/core/KeyboardState.cpp
     src/core/NoteEventQueue.cpp)
 
@@ -77,7 +78,8 @@ target_sources(GlitterTests PRIVATE
     ${GLITTER_CORE_SOURCES}
     tests/TestMain.cpp
     tests/NoteEventQueueTests.cpp
-    tests/KeyboardStateTests.cpp)
+    tests/KeyboardStateTests.cpp
+    tests/DemoNoteSourceTests.cpp)
 
 target_include_directories(GlitterTests PRIVATE src)
 
