@@ -17,6 +17,8 @@ MainComponent::MainComponent (const AppOptions& options)
     renderer.attachTo (*this);
 
     noteFanout.add (noteQueue);
+    noteFanout.add (audioEngine); // Lane A: before any note source starts
+    audioEngine.start (audio::AudioOptions::fromCommandLine (juce::JUCEApplication::getCommandLineParameterArray())); // Lane A
 
     if (demoMode)
     {
@@ -62,6 +64,8 @@ MainComponent::~MainComponent()
 
     if (noteSource != nullptr)
         noteSource->stop();
+
+    audioEngine.shutdown(); // Lane A
 
     renderer.detach();
     settings.save();

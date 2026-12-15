@@ -6,6 +6,7 @@
 #include "app/AppSettings.h"
 #include "app/KeyRange.h"
 #include "app/OverlayComponent.h"
+#include "audio/AudioEngine.h" // Lane A
 #include "core/NoteEventQueue.h"
 #include "core/NoteSource.h"
 #include "midi/MidiDevicePicker.h"
@@ -84,6 +85,7 @@ private:
     NoteEventQueue noteQueue;      // -> renderer (GL thread is the consumer)
     NoteFanout noteFanout;         // what the note source pushes into; feeds noteQueue (+ audio, A-002)
     render::Renderer renderer { noteQueue };
+    audio::AudioEngine audioEngine;           // Lane A: host mode (device + plugin), a note sink
     std::unique_ptr<NoteSource> noteSource;   // MIDI input, or DemoNoteSource with --demo
     midi::MidiInputSource* midiInput = nullptr; // = noteSource when it is the MIDI input
 
