@@ -21,11 +21,14 @@ KeyboardLayer::Light KeyboardLayer::getLight (int note, const FrameContext& fram
 
     const float strength = 0.35f + 0.65f * key.velocity;
 
+    const auto& noteColour = frame.noteColours[static_cast<size_t> (note)];
+    const auto& sustainedColour = frame.settings.theme.sustained;
+
     if (key.down)
-        return { strength, colours.pressed };
+        return { strength, noteColour };
 
     if (key.sustained)
-        return { strength * sustainedLevel, colours.sustained };
+        return { strength * sustainedLevel, sustainedColour };
 
     // Short fade-out after the note stops sounding, in the colour it had last.
     const auto fade = 1.0 - (frame.time - key.endTime) / releaseFadeSeconds;
@@ -35,7 +38,7 @@ KeyboardLayer::Light KeyboardLayer::getLight (int note, const FrameContext& fram
 
     const bool endedByPedal = key.endTime > key.releaseTime + 1.0e-6;
     const float level = endedByPedal ? strength * sustainedLevel : strength;
-    return { level * (float) juce::jmin (1.0, fade), endedByPedal ? colours.sustained : colours.pressed };
+    return { level * (float) juce::jmin (1.0, fade), endedByPedal ? sustainedColour : noteColour };
 }
 
 void KeyboardLayer::render (const FrameContext& frame)
@@ -50,8 +53,9 @@ void KeyboardLayer::render (const FrameContext& frame)
     const float px = juce::jmax (1.0f, std::round (frame.scale));
     const float glowHeight = glowHeightLogical * frame.scale;
     const int lo = layout.getLowestNote(), hi = layout.getHighestNote();
+    const auto& theme = frame.settings.theme;
 
-    quads.addRect (area, colours.bed);
+    quads.addRect (area, theme.keyBed);
 
     // Glow above lit keys.
     for (int n = lo; n <= hi; ++n)
@@ -76,7 +80,7 @@ void KeyboardLayer::render (const FrameContext& frame)
         const auto key = layout.getKeyBounds (n).withTrimmedRight (px);
         const auto light = getLight (n, frame);
 
-        auto top = colours.whiteTop, bottom = colours.whiteBottom;
+        auto top = theme.whiteKeyTop, bottom = theme.whiteKeyBottom;
 
         if (light.amount > 0.0f)
         {
@@ -96,7 +100,7 @@ void KeyboardLayer::render (const FrameContext& frame)
         const auto key = layout.getKeyBounds (n);
         const auto light = getLight (n, frame);
 
-        auto top = colours.blackTop, bottom = colours.blackBottom;
+        auto top = theme.blackKeyTop, bottom = theme.blackKeyBottom;
 
         if (light.amount > 0.0f)
         {
@@ -108,6 +112,6 @@ void KeyboardLayer::render (const FrameContext& frame)
     }
 
     // Rail along the top edge of the keys.
-    quads.addRect ({ area.getX(), area.getY(), area.getWidth(), 3.0f * px }, colours.rail);
+    quads.addRect ({ area.getX(), area.getY(), area.getWidth(), 3.0f * px }, theme.rail);
 }
 } // namespace glitter::render

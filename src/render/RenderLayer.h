@@ -2,6 +2,10 @@
 
 #include <juce_opengl/juce_opengl.h>
 
+#include "RenderSettings.h"
+
+#include <array>
+
 namespace glitter
 {
 class KeyboardState;
@@ -21,7 +25,9 @@ struct FrameContext
     juce::Rectangle<float> view;      // whole drawable area, physical pixels
     float scale;                      // physical pixels per logical pixel (DPI scale)
     double time;                      // now, getEventClockSeconds() clock
-    double deltaTime;                 // seconds since the previous frame
+    double deltaTime;                 // seconds since the previous frame (real time, never a frame count)
+    const RenderSettings& settings;   // current settings (GL thread's copy), incl. the Theme
+    const std::array<Rgba, 128>& noteColours;  // settings.theme.getNoteColour() for every note
 };
 
 /** One visual layer (background, note trails, particles, keyboard, ...).
@@ -29,6 +35,11 @@ struct FrameContext
     The Renderer draws its layers back to front, each frame, on the GL thread.
     Layers must not allocate in render() in steady state: size buffers in contextCreated()
     or the constructor. A layer may use the shared QuadBatch or its own GL resources.
+
+    Before each layer the Renderer sets normal alpha blending (GL_SRC_ALPHA,
+    GL_ONE_MINUS_SRC_ALPHA). A layer may change the blend function in render(); the shared
+    QuadBatch is flushed right after render() returns, so its quads use that blend function.
+    Animate from FrameContext::time / deltaTime only, so motion is the same at any frame rate.
 */
 class RenderLayer
 {
