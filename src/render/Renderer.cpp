@@ -114,6 +114,10 @@ void Renderer::openGLContextClosing()
 
 void Renderer::renderOpenGL()
 {
+   #if JUCE_DEBUG
+    allocationCounter.beginFrame();
+   #endif
+
     const auto now = getEventClockSeconds();
     const auto deltaTime = juce::jlimit (0.0, 0.25, now - lastFrameTime);
     lastFrameTime = now;
@@ -147,6 +151,33 @@ void Renderer::renderOpenGL()
     }
 
     updateFrameRate (now);
+
+   #if JUCE_DEBUG
+    allocationCounter.endFrame();
+    reportAllocations (now);
+   #endif
+}
+
+void Renderer::reportAllocations (double now)
+{
+   #if JUCE_DEBUG
+    ++allocationReportFrames;
+
+    if (allocationReportStart == 0.0)
+        allocationReportStart = now;
+
+    if (now - allocationReportStart < 5.0 || ! FrameAllocationCounter::isAvailable())
+        return;
+
+    const auto count = allocationCounter.takeCount();
+    juce::Logger::writeToLog ("Renderer: " + juce::String (count) + " heap allocations in "
+                              + juce::String (allocationReportFrames) + " frames, "
+                              + juce::String (getFramesPerSecond(), 1) + " fps");
+    allocationReportStart = now;
+    allocationReportFrames = 0;
+   #else
+    juce::ignoreUnused (now);
+   #endif
 }
 
 void Renderer::applyPendingSettings()

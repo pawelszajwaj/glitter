@@ -1,5 +1,6 @@
 # Lane B — visuals. Owned by the Lane B worker.
 set(GLITTER_RENDER_SOURCES
+    src/render/FrameAllocationCounter.cpp
     src/render/KeyboardLayer.cpp
     src/render/KeyboardLayout.cpp
     src/render/NoteTrailLayer.cpp

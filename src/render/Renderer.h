@@ -3,6 +3,7 @@
 #include <juce_opengl/juce_opengl.h>
 
 #include "core/KeyboardState.h"
+#include "FrameAllocationCounter.h"
 #include "KeyboardLayout.h"
 #include "QuadBatch.h"
 #include "RenderLayer.h"
@@ -62,6 +63,7 @@ private:
     void applyPendingSettings();
     void updateLayout (float width, float height, float scale);
     void updateFrameRate (double now);
+    void reportAllocations (double now);
 
     juce::OpenGLContext context;
     NoteEventQueue& queue;
@@ -82,6 +84,14 @@ private:
     double lastFrameTime = 0.0;
     double fpsWindowStart = 0.0;
     int fpsFrameCount = 0;
+
+   #if JUCE_DEBUG
+    // Debug check of the no-allocation rule: heap allocations made while drawing frames,
+    // written to the debug log every few seconds.
+    FrameAllocationCounter allocationCounter;
+    double allocationReportStart = 0.0;
+    int allocationReportFrames = 0;
+   #endif
 
     std::atomic<float> framesPerSecond { 0.0f };
 
