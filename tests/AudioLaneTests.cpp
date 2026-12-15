@@ -1,0 +1,109 @@
+#include "audio/AudioOptions.h"
+#include "audio/AudioSettings.h"
+#include "audio/NoteMidi.h"
+
+namespace glitter
+{
+class AudioLaneTests final : public juce::UnitTest
+{
+public:
+    AudioLaneTests() : juce::UnitTest ("Audio lane (settings, MIDI conversion, flags)", "Glitter") {}
+
+    void runTest() override
+    {
+        using namespace glitter::audio;
+
+        beginTest ("NoteOn / NoteOff / Sustain become the right MIDI");
+        {
+            const auto on = toMidiMessage (NoteEvent::noteOn (60, 1.0f, 0.0));
+            expect (on.isNoteOn());
+            expectEquals (on.getNoteNumber(), 60);
+            expectEquals ((int) on.getVelocity(), 127);
+            expectEquals (on.getChannel(), 1);
+
+            const auto quiet = toMidiMessage (NoteEvent::noteOn (61, 0.001f, 0.0));
+            expect (quiet.isNoteOn());
+            expectEquals ((int) quiet.getVelocity(), 1);
+
+            const auto zeroOn = toMidiMessage (NoteEvent::noteOn (62, 0.0f, 0.0));
+            expect (zeroOn.isNoteOff());
+
+            const auto off = toMidiMessage (NoteEvent::noteOff (60, 0.0));
+            expect (off.isNoteOff());
+            expectEquals (off.getNoteNumber(), 60);
+
+            const auto down = toMidiMessage (NoteEvent::sustain (true, 0.0));
+            expect (down.isSustainPedalOn());
+            expectEquals (down.getControllerValue(), 127);
+
+            const auto up = toMidiMessage (NoteEvent::sustain (false, 0.0));
+            expect (up.isSustainPedalOff());
+
+            NoteEvent half { NoteEvent::Type::Sustain, 0, 0.5f, 0.0 };
+            expectEquals (toMidiMessage (half).getControllerValue(), 64);
+        }
+
+        beginTest ("AudioSettings round-trips through XML and a file");
+        {
+            AudioSettings s;
+            s.listenOnly = true;
+            s.pluginName = "Some Piano";
+            s.bufferSize = 64;
+            s.deviceStateXml = "<DEVICESETUP deviceType=\"ASIO\" audioOutputDeviceName=\"Focusrite USB ASIO\" audioDeviceBufferSize=\"64\"/>";
+            s.pluginStateName = "Some Piano";
+            const char bytes[] = { 1, 2, 3, 0, 4, 5 };
+            s.pluginState.append (bytes, sizeof (bytes));
+
+            const auto check = [this, &s] (const AudioSettings& r)
+            {
+                expect (r.listenOnly);
+                expectEquals (r.pluginName, s.pluginName);
+                expectEquals (r.bufferSize, 64);
+                expect (r.pluginState == s.pluginState);
+                expectEquals (r.pluginStateName, s.pluginStateName);
+
+                auto device = juce::parseXML (r.deviceStateXml);
+                expect (device != nullptr && device->hasTagName ("DEVICESETUP"));
+                if (device != nullptr)
+                    expectEquals (device->getStringAttribute ("deviceType"), juce::String ("ASIO"));
+            };
+
+            check (AudioSettings::fromXml (*s.toXml()));
+
+            juce::TemporaryFile temp (".xml");
+            expect (s.save (temp.getFile()));
+            check (AudioSettings::load (temp.getFile()));
+        }
+
+        beginTest ("missing or bad settings file gives defaults");
+        {
+            const auto missing = AudioSettings::load (juce::File::getSpecialLocation (juce::File::tempDirectory)
+                                                          .getChildFile ("glitter-no-such-file.xml"));
+            expect (! missing.listenOnly);
+            expectEquals (missing.pluginName, juce::String ("Addictive Keys"));
+            expect (missing.deviceStateXml.isEmpty());
+
+            juce::XmlElement wrong ("SOMETHINGELSE");
+            expectEquals (AudioSettings::fromXml (wrong).bufferSize, AudioSettings().bufferSize);
+        }
+
+        beginTest ("command-line flags");
+        {
+            juce::StringArray args;
+            args.addTokens ("--demo --listen-only --plugin \"Addictive Keys\" --buffer-size 64", true);
+            const auto o = AudioOptions::fromCommandLine (args);
+            expect (o.listenOnly);
+            expectEquals (o.pluginName, juce::String ("Addictive Keys"));
+            expectEquals (o.bufferSize, 64);
+            expect (! o.showSettings);
+
+            const auto o2 = AudioOptions::fromCommandLine (juce::StringArray { "--plugin=Foo", "--plugin-editor" });
+            expectEquals (o2.pluginName, juce::String ("Foo"));
+            expect (o2.showPluginEditor);
+            expect (! o2.listenOnly);
+        }
+    }
+};
+
+static AudioLaneTests audioLaneTests;
+} // namespace glitter
