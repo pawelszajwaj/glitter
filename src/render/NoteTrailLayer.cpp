@@ -87,11 +87,13 @@ void NoteTrailLayer::drawTrail (const NoteTrail& trail, const FrameContext& fram
     const auto brightness = minBrightness + (1.0f - minBrightness) * trail.velocity;
     const auto cx = key.getCentreX();
     auto& quads = frame.quads;
+    const auto& theme = frame.settings.theme;
+    const auto& held = frame.noteColours[static_cast<size_t> (trail.note)];
 
     // Pedal-sustained stem: from the finger release down to where the sound ended.
     if (bottom > releaseY)
     {
-        const auto stem = colours.sustained.withAlpha (brightness * stemBrightness);
+        const auto stem = theme.sustained.withAlpha (brightness * stemBrightness);
         drawBar (quads, g, cx, juce::jmax (2.0f * g.scale, width * stemWidthRatio), releaseY, bottom,
                  stem.withMultipliedAlpha (0.5f), stem, 0.6f);
     }
@@ -100,13 +102,13 @@ void NoteTrailLayer::drawTrail (const NoteTrail& trail, const FrameContext& fram
     if (releaseY > top)
     {
         drawBar (quads, g, cx, width, top, releaseY,
-                 colours.held.withAlpha (0.55f * brightness),
-                 colours.held.interpolatedWith (colours.core, 0.55f * trail.velocity).withAlpha (0.95f * brightness),
+                 held.withAlpha (0.55f * brightness),
+                 held.interpolatedWith (theme.hot, 0.55f * trail.velocity).withAlpha (0.95f * brightness),
                  1.0f);
 
         // Bright leading edge: the moment the key was struck.
         const auto headHeight = juce::jmin (releaseY - top, headHeightLogical * g.scale);
-        const auto head = colours.core.withAlpha (0.8f * brightness);
+        const auto head = theme.hot.withAlpha (0.8f * brightness);
         addFaded (quads, g, { cx - width * 0.5f, top, width, headHeight },
                   head, head, head.withAlpha (0.0f), head.withAlpha (0.0f));
     }

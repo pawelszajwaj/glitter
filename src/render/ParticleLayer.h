@@ -18,26 +18,18 @@ namespace glitter::render
       small embers that float upwards. Emission is a rate per second, not per frame.
 
     Each spark is drawn as a soft streak stretched along its motion, white-hot at first and
-    cooling to the note colour. Additive blending, own shader, fixed pool
+    cooling to the note colour (Theme: hot -> note colour; embers of pedal-held notes use
+    the sustained colour). Additive blending, own shader, fixed pool
     (ParticleSystem::capacity) and a vertex buffer sized once: no per-frame allocation.
 */
 class ParticleLayer final : public RenderLayer
 {
 public:
-    struct Colours
-    {
-        Rgba spark     { 0.30f, 0.80f, 1.00f, 1.0f };  // note colour sparks cool down to
-        Rgba hot       { 1.00f, 0.97f, 0.90f, 1.0f };  // fresh spark
-        Rgba sustained { 0.64f, 0.40f, 1.00f, 1.0f };  // embers of pedal-held notes
-    };
-
     ParticleLayer();
 
     void contextCreated (juce::OpenGLContext&) override;
     void render (const FrameContext& frame) override;
     void contextClosing() override;
-
-    Colours colours;
 
 private:
     struct Vertex

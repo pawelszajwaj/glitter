@@ -4,6 +4,8 @@
 
 #include "RenderSettings.h"
 
+#include <array>
+
 namespace glitter
 {
 class KeyboardState;
@@ -24,7 +26,8 @@ struct FrameContext
     float scale;                      // physical pixels per logical pixel (DPI scale)
     double time;                      // now, getEventClockSeconds() clock
     double deltaTime;                 // seconds since the previous frame (real time, never a frame count)
-    const RenderSettings& settings;   // current settings (GL thread's copy)
+    const RenderSettings& settings;   // current settings (GL thread's copy), incl. the Theme
+    const std::array<Rgba, 128>& noteColours;  // settings.theme.getNoteColour() for every note
 };
 
 /** One visual layer (background, note trails, particles, keyboard, ...).

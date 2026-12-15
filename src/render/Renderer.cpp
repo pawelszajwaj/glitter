@@ -1,5 +1,6 @@
 #include "Renderer.h"
 
+#include "BackgroundLayer.h"
 #include "BloomEffect.h"
 #include "KeyboardLayer.h"
 #include "NoteTrailLayer.h"
@@ -12,16 +13,14 @@ using namespace juce::gl;
 
 namespace
 {
-constexpr Rgba backgroundColour { 0.043f, 0.051f, 0.071f, 1.0f };
 constexpr float whiteKeyAspect = 6.0f;          // white key height / width
 constexpr float maxKeyboardHeightRatio = 0.25f; // of the window height
-constexpr float bloomThreshold = 0.45f;         // brightness where glow starts (soft knee below)
-constexpr float bloomIntensity = 0.9f;          // at RenderSettings::bloomAmount 1
 } // namespace
 
 Renderer::Renderer (NoteEventQueue& q)
     : queue (q)
 {
+    sceneLayers.push_back (std::make_unique<BackgroundLayer>());
     sceneLayers.push_back (std::make_unique<NoteTrailLayer>());
     sceneLayers.push_back (std::make_unique<ParticleLayer>());
     overlayLayers.push_back (std::make_unique<KeyboardLayer>());
@@ -30,6 +29,12 @@ Renderer::Renderer (NoteEventQueue& q)
     // Debug aid for measuring without touching the keyboard: GLITTER_VSYNC=0 starts uncapped.
     if (juce::SystemStats::getEnvironmentVariable ("GLITTER_VSYNC", {}) == "0")
         pendingSettings.vsync = false;
+
+    // ...and GLITTER_THEME=<name> starts with that built-in theme.
+    const auto themeName = juce::SystemStats::getEnvironmentVariable ("GLITTER_THEME", {});
+
+    if (themeName.isNotEmpty())
+        pendingSettings.theme = Theme::getBuiltInTheme (themeName);
    #endif
 
     context.setRenderer (this);
@@ -76,12 +81,13 @@ RenderSettings Renderer::getSettings() const
 
 void Renderer::timerCallback()
 {
-    // Debug-only hotkey: F8 toggles VSync. Polled so it works whatever has keyboard focus;
-    // ignored while another app is in front.
-    const bool down = juce::Process::isForegroundProcess()
-                      && juce::KeyPress::isKeyCurrentlyDown (juce::KeyPress::F8Key);
+    // Debug-only hotkeys: F8 toggles VSync, F7 cycles the built-in themes. Polled so they
+    // work whatever has keyboard focus; ignored while another app is in front.
+    const bool front = juce::Process::isForegroundProcess();
+    const bool f8 = front && juce::KeyPress::isKeyCurrentlyDown (juce::KeyPress::F8Key);
+    const bool f7 = front && juce::KeyPress::isKeyCurrentlyDown (juce::KeyPress::F7Key);
 
-    if (down && ! debugToggleKeyWasDown)
+    if (f8 && ! debugVSyncKeyWasDown)
     {
         auto s = getSettings();
         s.vsync = ! s.vsync;
@@ -89,7 +95,23 @@ void Renderer::timerCallback()
         juce::Logger::writeToLog (juce::String ("Renderer: VSync ") + (s.vsync ? "on" : "off") + " (F8)");
     }
 
-    debugToggleKeyWasDown = down;
+    if (f7 && ! debugThemeKeyWasDown)
+    {
+        auto s = getSettings();
+        const auto themes = Theme::getBuiltInThemes();
+        size_t next = 0;
+
+        for (size_t i = 0; i < themes.size(); ++i)
+            if (themes[i].name == s.theme.name)
+                next = (i + 1) % themes.size();
+
+        s.theme = themes[next];
+        setSettings (s);
+        juce::Logger::writeToLog ("Renderer: theme " + s.theme.name + " (F7)");
+    }
+
+    debugVSyncKeyWasDown = f8;
+    debugThemeKeyWasDown = f7;
 }
 
 //==============================================================================
@@ -149,8 +171,10 @@ void Renderer::renderOpenGL()
     glDisable (GL_DEPTH_TEST);
     quads.setViewSize (width, height);
 
-    const FrameContext frame { keyboard, layout, quads, { 0.0f, 0.0f, width, height }, scale, now, deltaTime, settings };
-    const auto& bg = backgroundColour;
+    const FrameContext frame { keyboard, layout, quads, { 0.0f, 0.0f, width, height }, scale, now, deltaTime,
+                               settings, noteColours };
+    const auto& theme = settings.theme;
+    const auto& bg = theme.backgroundBottom;
     const bool useBloom = settings.bloom && settings.bloomAmount > 0.0f && bloom.isReady()
                           && viewport[2] > 0 && viewport[3] > 0;
 
@@ -169,8 +193,8 @@ void Renderer::renderOpenGL()
 
     if (useBloom)
     {
-        bloom.finish ((GLuint) targetFramebuffer, bloomIntensity * juce::jlimit (0.0f, 2.0f, settings.bloomAmount),
-                      bloomThreshold);
+        bloom.finish ((GLuint) targetFramebuffer, theme.bloomIntensity * juce::jlimit (0.0f, 2.0f, settings.bloomAmount),
+                      theme.bloomThreshold);
         glViewport (viewport[0], viewport[1], viewport[2], viewport[3]);
     }
 
@@ -223,8 +247,12 @@ void Renderer::applyPendingSettings()
 {
     if (settingsChanged.exchange (false, std::memory_order_acquire))
     {
-        const juce::SpinLock::ScopedLockType lock (settingsLock);
-        settings = pendingSettings;
+        {
+            const juce::SpinLock::ScopedLockType lock (settingsLock);
+            settings = pendingSettings;
+        }
+
+        updateNoteColours();
     }
 
     // 1 = wait for one vertical blank per frame: the frame rate follows the monitor's
@@ -241,6 +269,14 @@ void Renderer::applyPendingSettings()
                                   + ", now " + juce::String (context.getSwapInterval()));
        #endif
     }
+}
+
+void Renderer::updateNoteColours() noexcept
+{
+    const int lo = layout.getLowestNote(), hi = layout.getHighestNote();
+
+    for (int n = 0; n < KeyboardLayout::numNotes; ++n)
+        noteColours[static_cast<size_t> (n)] = settings.theme.getNoteColour (n, lo, hi);
 }
 
 void Renderer::updateLayout (float width, float height, float scale)

@@ -35,8 +35,9 @@ namespace glitter::render
     the real time since the previous frame (FrameContext::deltaTime), never a frame count.
 
     attachTo()/detach() on the message thread. Detach before the queue is destroyed.
-    Debug builds: F8 toggles VSync (only while Glitter is the foreground app); the
-    environment variable GLITTER_VSYNC=0 starts with VSync off.
+    Debug builds: F8 toggles VSync, F7 cycles the built-in themes (only while Glitter is
+    the foreground app); environment variables GLITTER_VSYNC=0 and GLITTER_THEME=<name>
+    set the starting values, for testing without key presses.
 */
 class Renderer final : private juce::OpenGLRenderer,
                        private juce::Timer
@@ -67,6 +68,7 @@ private:
     void timerCallback() override;
 
     void applyPendingSettings();
+    void updateNoteColours() noexcept;
     void updateLayout (float width, float height, float scale);
     void drawLayers (const LayerStack&, const FrameContext&);
     void updateFrameRate (double now);
@@ -83,6 +85,7 @@ private:
     // GL thread only:
     RenderSettings settings;
     int swapInterval = -1;    // what the context was last set to; -1 = not yet
+    std::array<Rgba, KeyboardLayout::numNotes> noteColours {};   // from settings.theme
     KeyboardState keyboard;
     KeyboardLayout layout;
     QuadBatch quads;
@@ -104,7 +107,8 @@ private:
 
     std::atomic<float> framesPerSecond { 0.0f };
 
-    bool debugToggleKeyWasDown = false;   // message thread, Debug only
+    bool debugVSyncKeyWasDown = false;   // message thread, Debug only
+    bool debugThemeKeyWasDown = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Renderer)
 };

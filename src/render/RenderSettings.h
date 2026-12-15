@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Theme.h"
+
 namespace glitter::render
 {
 /** User-facing renderer settings. Plain data: the settings window (C-002) edits a copy and
@@ -26,5 +28,8 @@ struct RenderSettings
 
     /** Glow strength: 0 = none, 1 = normal, up to 2 = strong. */
     float bloomAmount = 1.0f;
+
+    /** Colours. See Theme::getBuiltInThemes(). */
+    Theme theme = Theme::midnight();
 };
 } // namespace glitter::render

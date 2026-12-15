@@ -160,6 +160,7 @@ void ParticleLayer::burst (int note, float velocity, const FrameContext& frame)
     const float amount = juce::jlimit (0.0f, 2.0f, frame.settings.particleAmount);
     const int count = juce::roundToInt (amount * (6.0f + 40.0f * std::pow (velocity, 1.4f)));
     const float spread = juce::degreesToRadians (22.0f + 26.0f * velocity);
+    const auto& colour = frame.noteColours[static_cast<size_t> (note)];
     const float speed = (burstSpeedMin + (burstSpeedMax - burstSpeedMin) * velocity) * s;
 
     for (int i = 0; i < count; ++i)
@@ -175,7 +176,7 @@ void ParticleLayer::burst (int note, float velocity, const FrameContext& frame)
         p.vy = -v * std::cos (a);
         p.life = rand (0.6f, 1.4f) * (0.8f + 0.4f * velocity);
         p.size = rand (1.7f, 3.0f) * (0.8f + 0.5f * velocity) * s;
-        p.r = colours.spark.r;  p.g = colours.spark.g;  p.b = colours.spark.b;
+        p.r = colour.r;  p.g = colour.g;  p.b = colour.b;
         p.brightness = 0.6f + 0.4f * velocity;
         p.heat = rand (0.4f, 1.0f);
 
@@ -189,7 +190,7 @@ void ParticleLayer::burst (int note, float velocity, const FrameContext& frame)
     flare.y = top;
     flare.life = 0.18f + 0.12f * velocity;
     flare.size = key.getWidth() * (0.8f + 0.6f * velocity);
-    flare.r = colours.spark.r;  flare.g = colours.spark.g;  flare.b = colours.spark.b;
+    flare.r = colour.r;  flare.g = colour.g;  flare.b = colour.b;
     flare.brightness = 0.35f + 0.45f * velocity;
     flare.heat = 1.0f;
     flare.gravityScale = 0.0f;
@@ -201,7 +202,7 @@ void ParticleLayer::ember (int note, float velocity, bool sustained, const Frame
     const auto& layout = frame.layout;
     const auto key = layout.getKeyBounds (note);
     const float s = frame.scale;
-    const auto& c = sustained ? colours.sustained : colours.spark;
+    const auto& c = sustained ? frame.settings.theme.sustained : frame.noteColours[static_cast<size_t> (note)];
 
     Particle p;
     p.x = key.getCentreX() + rand (-0.3f, 0.3f) * key.getWidth();
@@ -218,11 +219,11 @@ void ParticleLayer::ember (int note, float velocity, bool sustained, const Frame
 }
 
 //==============================================================================
-void ParticleLayer::buildVertices (const FrameContext&)
+void ParticleLayer::buildVertices (const FrameContext& frame)
 {
     vertices.clear();   // keeps capacity
 
-    const auto& hot = colours.hot;
+    const auto& hot = frame.settings.theme.hot;
 
     for (const auto& p : particles)
     {
