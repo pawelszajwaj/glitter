@@ -14,8 +14,7 @@ namespace glitter::render
 
     - Colour: the note's colour from the Theme, with a hotter centre for harder strikes.
     - Width and brightness follow velocity.
-    - The part of a note held by the pedal after the finger lifted is drawn as a thinner,
-      dimmer stem in the "sustained" colour, under the solid part played with the finger.
+    - A note held by the pedal after the finger lifted looks exactly like a held key.
     - Position comes straight from timestamps (no per-frame integration), so the motion is
       identical at any frame rate.
 

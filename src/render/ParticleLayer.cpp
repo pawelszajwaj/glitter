@@ -165,13 +165,13 @@ void ParticleLayer::emit (const FrameContext& frame)
             continue;
 
         // Embers: a steady rate per second while the note sounds, independent of frame rate.
-        const float perSecond = amount * emberScale * (2.5f + 8.0f * key.velocity) * (key.down ? 1.0f : 0.4f);
+        const float perSecond = amount * emberScale * (2.5f + 8.0f * key.velocity);   // pedal-held = held
         emberDebt[idx] += perSecond * (float) frame.deltaTime;
 
         while (emberDebt[idx] >= 1.0f)
         {
             emberDebt[idx] -= 1.0f;
-            ember (n, key.velocity, ! key.down, frame);
+            ember (n, key.velocity, frame);
         }
     }
 }
@@ -225,12 +225,12 @@ void ParticleLayer::burst (int note, float velocity, const FrameContext& frame)
     particles.spawn (flare);
 }
 
-void ParticleLayer::ember (int note, float velocity, bool sustained, const FrameContext& frame)
+void ParticleLayer::ember (int note, float velocity, const FrameContext& frame)
 {
     const auto& layout = frame.layout;
     const auto key = layout.getKeyBounds (note);
     const float s = frame.scale;
-    const auto& c = sustained ? frame.settings.theme.sustained : frame.noteColours[static_cast<size_t> (note)];
+    const auto& c = frame.noteColours[static_cast<size_t> (note)];
 
     Particle p;
     p.x = key.getCentreX() + rand (-0.3f, 0.3f) * key.getWidth();
@@ -240,7 +240,7 @@ void ParticleLayer::ember (int note, float velocity, bool sustained, const Frame
     p.life = rand (0.9f, 1.8f);
     p.size = rand (1.4f, 2.4f) * s * sizeScale;
     p.r = c.r;  p.g = c.g;  p.b = c.b;
-    p.brightness = (0.35f + 0.35f * velocity) * (sustained ? 0.7f : 1.0f);
+    p.brightness = 0.35f + 0.35f * velocity;
     p.heat = rand (0.0f, 0.3f);
     p.gravityScale = emberGravityScale;
     particles.spawn (p);

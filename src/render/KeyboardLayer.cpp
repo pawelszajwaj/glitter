@@ -8,7 +8,6 @@ namespace glitter::render
 namespace
 {
 constexpr double releaseFadeSeconds = 0.18;
-constexpr float sustainedLevel = 0.6f;    // sustained keys glow dimmer than held ones
 constexpr float glowHeightLogical = 46.0f;
 } // namespace
 
@@ -22,13 +21,10 @@ KeyboardLayer::Light KeyboardLayer::getLight (int note, const FrameContext& fram
     const float strength = 0.35f + 0.65f * key.velocity;
 
     const auto& noteColour = frame.noteColours[static_cast<size_t> (note)];
-    const auto& sustainedColour = frame.settings.theme.sustained;
 
-    if (key.down)
+    // A pedal-held key lights exactly like a held one.
+    if (key.down || key.sustained)
         return { strength, noteColour };
-
-    if (key.sustained)
-        return { strength * sustainedLevel, sustainedColour };
 
     // Short fade-out after the note stops sounding, in the colour it had last.
     const auto fade = 1.0 - (frame.time - key.endTime) / releaseFadeSeconds;
@@ -36,9 +32,7 @@ KeyboardLayer::Light KeyboardLayer::getLight (int note, const FrameContext& fram
     if (fade <= 0.0)
         return {};
 
-    const bool endedByPedal = key.endTime > key.releaseTime + 1.0e-6;
-    const float level = endedByPedal ? strength * sustainedLevel : strength;
-    return { level * (float) juce::jmin (1.0, fade), endedByPedal ? sustainedColour : noteColour };
+    return { strength * (float) juce::jmin (1.0, fade), noteColour };
 }
 
 void KeyboardLayer::render (const FrameContext& frame)

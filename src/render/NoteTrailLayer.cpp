@@ -11,8 +11,6 @@ namespace
 {
 constexpr float minWidthRatio = 0.50f;      // of the key width, at velocity 0
 constexpr float minBrightness = 0.40f;      // at velocity 0
-constexpr float stemWidthRatio = 0.45f;     // pedal-sustained part, relative to the bar
-constexpr float stemBrightness = 0.55f;
 constexpr float minAlphaAtTop = 0.15f;
 constexpr float headHeightLogical = 7.0f;   // bright leading edge at the top of a bar
 constexpr float minLengthLogical = 2.0f;
@@ -99,7 +97,8 @@ void NoteTrailLayer::drawTrail (const NoteTrail& trail, const FrameContext& fram
     auto top = yAt (trail.start);
     const auto minLength = minLengthLogical * g.scale;
     top = juce::jmin (top, bottom - minLength);
-    const auto releaseY = juce::jlimit (top, bottom, trail.released ? yAt (trail.release) : g.keyTop);
+    // A note held by the pedal looks exactly like a held key: one solid bar until the sound ends.
+    const auto releaseY = bottom;
 
     const bool black = KeyboardLayout::isBlackKey (trail.note);
     const auto keyWidth = black ? key.getWidth() : layout.getWhiteKeyWidth() * 0.82f;
@@ -110,15 +109,7 @@ void NoteTrailLayer::drawTrail (const NoteTrail& trail, const FrameContext& fram
     const auto& theme = frame.settings.theme;
     const auto& held = frame.noteColours[static_cast<size_t> (trail.note)];
 
-    // Pedal-sustained stem: from the finger release down to where the sound ended.
-    if (bottom > releaseY)
-    {
-        const auto stem = theme.sustained.withAlpha (brightness * stemBrightness);
-        drawBar (quads, g, cx, juce::jmax (2.0f * g.scale, width * stemWidthRatio), releaseY, bottom,
-                 stem.withMultipliedAlpha (0.5f), stem, 0.6f * haloScale);
-    }
-
-    // Played part: from the strike down to the finger release.
+    // The note: from the strike down to where the sound ended (finger or pedal).
     if (releaseY > top)
     {
         drawBar (quads, g, cx, width, top, releaseY,

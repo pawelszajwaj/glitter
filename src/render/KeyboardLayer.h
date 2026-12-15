@@ -6,9 +6,8 @@
 namespace glitter::render
 {
 /** Draws the piano keyboard from KeyboardState: white and black keys, pressed keys lit
-    with brightness from velocity, pedal-sustained keys in a separate colour, a short fade
-    after a note ends, and a soft glow above every lit key. Colours from the Theme: a held
-    key lights in its note colour, a pedal-held key in the theme's sustained colour.
+    with brightness from velocity (a pedal-held key lights exactly like a held one), a short
+    fade after a note ends, and a soft glow above every lit key, in the note's Theme colour.
 */
 class KeyboardLayer final : public RenderLayer
 {
