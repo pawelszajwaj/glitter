@@ -20,5 +20,11 @@ struct RenderSettings
 
     /** Spark amount: 0 = none, 1 = normal, up to 2 = lots. */
     float particleAmount = 1.0f;
+
+    /** Glow around bright things (notes, sparks). Off saves GPU time on weak machines. */
+    bool bloom = true;
+
+    /** Glow strength: 0 = none, 1 = normal, up to 2 = strong. */
+    float bloomAmount = 1.0f;
 };
 } // namespace glitter::render

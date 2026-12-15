@@ -3,6 +3,7 @@
 #include <juce_opengl/juce_opengl.h>
 
 #include "core/KeyboardState.h"
+#include "BloomEffect.h"
 #include "FrameAllocationCounter.h"
 #include "KeyboardLayout.h"
 #include "QuadBatch.h"
@@ -23,8 +24,11 @@ namespace glitter::render
 
     Each frame: drain the NoteEventQueue into KeyboardState (the GL thread is the queue's
     consumer and KeyboardState's only user), lay out the keyboard along the bottom, then
-    draw the layers back to front. The default stack is just KeyboardLayer; note trails,
-    particles, etc. (B-001+) are added as further RenderLayers in the constructor.
+    draw the layers back to front, in two stacks set up in the constructor:
+      - scene layers (note trails, particles) are drawn into the bloom buffer, then the
+        glow is added (BloomEffect) and the result goes to the screen;
+      - overlay layers (the keyboard) are drawn sharp on top, without glow.
+    With bloom off in RenderSettings, the scene layers draw straight to the screen.
 
     Frame pacing: JUCE's GL thread renders continuously; the swap interval decides the rate.
     VSync on (default) follows the monitor's refresh rate, VSync off is uncapped. Layers get
@@ -54,6 +58,8 @@ public:
     float getFramesPerSecond() const noexcept { return framesPerSecond.load (std::memory_order_relaxed); }
 
 private:
+    using LayerStack = std::vector<std::unique_ptr<RenderLayer>>;
+
     void newOpenGLContextCreated() override;
     void renderOpenGL() override;
     void openGLContextClosing() override;
@@ -62,6 +68,7 @@ private:
 
     void applyPendingSettings();
     void updateLayout (float width, float height, float scale);
+    void drawLayers (const LayerStack&, const FrameContext&);
     void updateFrameRate (double now);
     void reportAllocations (double now);
 
@@ -79,7 +86,9 @@ private:
     KeyboardState keyboard;
     KeyboardLayout layout;
     QuadBatch quads;
-    std::vector<std::unique_ptr<RenderLayer>> layers;   // back to front; fixed after construction
+    LayerStack sceneLayers;     // back to front, drawn into the bloom buffer (they glow)
+    LayerStack overlayLayers;   // back to front, drawn sharp on top (the keyboard)
+    BloomEffect bloom;
     float lastWidth = 0.0f, lastHeight = 0.0f, lastScale = 0.0f;
     double lastFrameTime = 0.0;
     double fpsWindowStart = 0.0;

@@ -1,5 +1,6 @@
 #include "Renderer.h"
 
+#include "BloomEffect.h"
 #include "KeyboardLayer.h"
 #include "NoteTrailLayer.h"
 #include "ParticleLayer.h"
@@ -14,14 +15,16 @@ namespace
 constexpr Rgba backgroundColour { 0.043f, 0.051f, 0.071f, 1.0f };
 constexpr float whiteKeyAspect = 6.0f;          // white key height / width
 constexpr float maxKeyboardHeightRatio = 0.25f; // of the window height
+constexpr float bloomThreshold = 0.45f;         // brightness where glow starts (soft knee below)
+constexpr float bloomIntensity = 0.9f;          // at RenderSettings::bloomAmount 1
 } // namespace
 
 Renderer::Renderer (NoteEventQueue& q)
     : queue (q)
 {
-    layers.push_back (std::make_unique<NoteTrailLayer>());
-    layers.push_back (std::make_unique<ParticleLayer>());
-    layers.push_back (std::make_unique<KeyboardLayer>());
+    sceneLayers.push_back (std::make_unique<NoteTrailLayer>());
+    sceneLayers.push_back (std::make_unique<ParticleLayer>());
+    overlayLayers.push_back (std::make_unique<KeyboardLayer>());
 
    #if JUCE_DEBUG
     // Debug aid for measuring without touching the keyboard: GLITTER_VSYNC=0 starts uncapped.
@@ -97,8 +100,11 @@ void Renderer::newOpenGLContextCreated()
 
     quads.create (context);
 
-    for (auto& layer : layers)
-        layer->contextCreated (context);
+    bloom.create (context);
+
+    for (auto* stack : { &sceneLayers, &overlayLayers })
+        for (auto& layer : *stack)
+            layer->contextCreated (context);
 
     lastFrameTime = fpsWindowStart = getEventClockSeconds();
     fpsFrameCount = 0;
@@ -106,9 +112,11 @@ void Renderer::newOpenGLContextCreated()
 
 void Renderer::openGLContextClosing()
 {
-    for (auto& layer : layers)
-        layer->contextClosing();
+    for (auto* stack : { &sceneLayers, &overlayLayers })
+        for (auto& layer : *stack)
+            layer->contextClosing();
 
+    bloom.release();
     quads.release();
 }
 
@@ -125,30 +133,49 @@ void Renderer::renderOpenGL()
     applyPendingSettings();
     keyboard.drain (queue);
 
-    // JUCE sets the viewport to the target's size in physical pixels before this call.
+    // JUCE sets the viewport to the target's size in physical pixels, and binds the
+    // framebuffer to draw into, before this call.
     GLint viewport[4] = {};
     glGetIntegerv (GL_VIEWPORT, viewport);
+    GLint targetFramebuffer = 0;
+    glGetIntegerv (GL_FRAMEBUFFER_BINDING, &targetFramebuffer);
+
     const auto width = (float) viewport[2];
     const auto height = (float) viewport[3];
     const auto scale = (float) context.getRenderingScale();
 
     updateLayout (width, height, scale);
 
-    glClearColor (backgroundColour.r, backgroundColour.g, backgroundColour.b, 1.0f);
-    glClear (GL_COLOR_BUFFER_BIT);
     glDisable (GL_DEPTH_TEST);
-    glEnable (GL_BLEND);
-
     quads.setViewSize (width, height);
 
     const FrameContext frame { keyboard, layout, quads, { 0.0f, 0.0f, width, height }, scale, now, deltaTime, settings };
+    const auto& bg = backgroundColour;
+    const bool useBloom = settings.bloom && settings.bloomAmount > 0.0f && bloom.isReady()
+                          && viewport[2] > 0 && viewport[3] > 0;
 
-    for (auto& layer : layers)
+    // Scene (glows): into the bloom buffer, or straight to the screen if bloom is off.
+    if (useBloom)
     {
-        glBlendFunc (GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-        layer->render (frame);
-        quads.flush();
+        bloom.beginScene (viewport[2], viewport[3], bg.r, bg.g, bg.b);
     }
+    else
+    {
+        glClearColor (bg.r, bg.g, bg.b, 1.0f);
+        glClear (GL_COLOR_BUFFER_BIT);
+    }
+
+    drawLayers (sceneLayers, frame);
+
+    if (useBloom)
+    {
+        bloom.finish ((GLuint) targetFramebuffer, bloomIntensity * juce::jlimit (0.0f, 2.0f, settings.bloomAmount),
+                      bloomThreshold);
+        glViewport (viewport[0], viewport[1], viewport[2], viewport[3]);
+    }
+
+    // Overlay (the keyboard): sharp, on top, no glow.
+    drawLayers (overlayLayers, frame);
 
     updateFrameRate (now);
 
@@ -156,6 +183,18 @@ void Renderer::renderOpenGL()
     allocationCounter.endFrame();
     reportAllocations (now);
    #endif
+}
+
+void Renderer::drawLayers (const LayerStack& stack, const FrameContext& frame)
+{
+    glEnable (GL_BLEND);
+
+    for (auto& layer : stack)
+    {
+        glBlendFunc (GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        layer->render (frame);
+        quads.flush();
+    }
 }
 
 void Renderer::reportAllocations (double now)
