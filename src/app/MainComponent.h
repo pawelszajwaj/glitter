@@ -1,0 +1,19 @@
+#pragma once
+
+#include <juce_gui_basics/juce_gui_basics.h>
+
+namespace glitter
+{
+// Root component of the main window. Placeholder until the renderer (G-005) lands.
+class MainComponent final : public juce::Component
+{
+public:
+    MainComponent();
+
+    void paint (juce::Graphics&) override;
+    void resized() override;
+
+private:
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MainComponent)
+};
+} // namespace glitter

@@ -10,8 +10,12 @@ starts a fresh coordinator session that begins by reading this file.
 
 ## Current state (updated 2026-12-15)
 
-- Phase 0 not started. Next task: **G-002** (CMake + JUCE skeleton), blocked on Visual
-  Studio 2026 being installed.
+- **G-002 done**: `cmake --preset windows` + `cmake --build --preset windows-debug` builds
+  `build/windows/Glitter_artefacts/Debug/Glitter.exe`, which opens a dark "Glitter" window.
+  No warnings. Next: **G-003** (core types).
+- PC was reset; VS 2026 (MSVC 19.52), CMake 4.4.4, JUCE 9.0.7 in `external/JUCE` all present.
+  CMake picks the VS 2026 **Build Tools** instance (`Program Files (x86)`), Community is also
+  installed; both work.
 - Repo: https://github.com/pawelszajwaj/glitter (private), branch `main`, pushed.
 - No worker agents running yet. Plan: one agent for Phase 0, then up to 3 in parallel
   (Lanes A/B/C), each in its own worktree and branch; coordinator merges.

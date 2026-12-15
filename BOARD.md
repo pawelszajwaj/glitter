@@ -14,7 +14,7 @@
 | ID | Task | Status | Owner | Needs |
 |---|---|---|---|---|
 | G-001 | Repo, docs, board, agent rules | done | coordinator | — |
-| G-002 | CMake + JUCE skeleton app | todo | — | Visual Studio 2026 installed |
+| G-002 | CMake + JUCE skeleton app | done | coordinator | Visual Studio 2026 installed |
 | G-003 | Core types & interfaces (`src/core`) | todo | — | G-002 |
 | G-004 | Demo note source | todo | — | G-003 |
 | G-005 | Minimal OpenGL render loop + keyboard | todo | — | G-004 |
