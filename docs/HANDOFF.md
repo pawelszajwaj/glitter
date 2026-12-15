@@ -24,6 +24,11 @@ starts a fresh coordinator session that begins by reading this file.
   F6/Shift+F6 cycle, F5 reload, `--setup "<name>"`, picker on the Visuals page. Format and
   extension guide: `docs/SETUPS.md`. Reviewed: user JSON loaded, F6 live switch at 60 fps.
   Not verified: Shift+F6, right-click menu, settings picker by eye, Linux.
+- **After V-001 (on `main`):** pedal display setting off/held/lines (`RenderSettings::pedal`,
+  settings Visuals page, `--pedal`); **A-005 merged**: stream copy of the plugin output to a
+  WASAPI output for Discord/OBS (ASIO unchanged, ~32 ms extra on the copy, drift-corrected
+  resampler); its branch also fixed the empty Audio settings page (my Phase 1 wiring gave the
+  component no size). Not verified: Discord/OBS capture, virtual cable, sound by ear.
 - **Next: V-002..V-005 in parallel**; confirm element/weather lists with the user
   first. Old lane worktrees/branches can be cleaned up once the user agrees.
 
