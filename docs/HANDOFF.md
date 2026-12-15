@@ -40,6 +40,20 @@ starts a fresh coordinator session that begins by reading this file.
   - On each report: review the diff, build, run tests and `--demo`, then ask the user before
     merging. Expect a merge conflict in `src/app/MainComponent.*` between A (`// Lane A` lines)
     and C — resolve by keeping both. Merge order suggestion: B, then C, then A.
+  - **Lane A reported done** (needs coordinator review, not merged): branch
+    `a-001-004-audio-host`, one commit `90b38cb` (A-001–A-004 together). ASIO/Focusrite opens,
+    Addictive Keys loads and outputs signal from `--demo`, settings in `%APPDATA%\Glitter\audio.xml`,
+    plugin state restored, listen-only verified alongside AK standalone. Provides
+    `audio::AudioSettingsComponent(engine)` for C-002. Flags: `--listen-only`, `--plugin`,
+    `--buffer-size`, `--audio-settings`, `--plugin-editor`, `--rescan-plugins`.
+  - **Lane C reported done** (needs review, not merged): branch `c-001-004-midi-app`, commits
+    7784b32, 49b69c6, 84cf541, e1987dc. MIDI input + hot-plug (unit-tested; **no piano was
+    connected — Windows saw 0 MIDI inputs**), F3 FPS, F11 fullscreen, right-click menu, settings
+    window (`%APPDATA%\Glitter\Glitter.settings`) with Audio/Visuals placeholders, MIDI thru.
+    Request for Lane B: `render::Renderer::setKeyRange(int lowestNote, int highestNote)`.
+  - **Lane B still working** at time of writing.
+  - Testing gotcha: Glitter is single-instance and all builds share `%TEMP%\Glitter\glitter-debug.log`,
+    so parallel workers' test runs interfere. Consider allowing multiple instances in Debug.
   - Likely cross-lane follow-ups: renderer key-range API (C-003 → Lane B), wiring
     `render::RenderSettings`/`Theme` and the audio settings component into C-002's window.
 - PC was reset; VS 2026 (MSVC 19.52), CMake 4.4.4, JUCE 9.0.7 in `external/JUCE` all present.
