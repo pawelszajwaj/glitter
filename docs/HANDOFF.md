@@ -1,0 +1,55 @@
+# Coordinator handoff
+
+The coordinator (architect) session owns the board, `src/core`, build files and merging.
+When its context reaches ~50–60%, it updates this file, commits and pushes, and the user
+starts a fresh coordinator session that begins by reading this file.
+
+**New coordinator: read `CLAUDE.md`, `docs/ARCHITECTURE.md`, `BOARD.md`, then this file.**
+
+---
+
+## Current state (updated 2026-12-15)
+
+- Phase 0 not started. Next task: **G-002** (CMake + JUCE skeleton), blocked on Visual
+  Studio 2026 being installed.
+- Repo: https://github.com/pawelszajwaj/glitter (private), branch `main`, pushed.
+- No worker agents running yet. Plan: one agent for Phase 0, then up to 3 in parallel
+  (Lanes A/B/C), each in its own worktree and branch; coordinator merges.
+
+## Decisions made with the user
+
+- **Live visualizer only.** No MIDI file playback, no learning mode. The user plays.
+- **Host mode:** Glitter hosts Addictive Keys (VST3) and plays it over ASIO, one app.
+  **Listen-only mode** as a fallback (Addictive Keys standalone alongside).
+- **Stack:** C++20, JUCE 9.0.7, CMake, Visual Studio 2026 (not 2022).
+- **Linux:** keep the code portable; Addictive Keys and ASIO are Windows-only.
+- Original look, not a copy of Embers/Synthesia.
+- Task board is the markdown file `BOARD.md` in the repo; only the coordinator edits it.
+
+## Dev machine facts (Windows 11)
+
+- Audio interface: Focusrite Scarlett 2i2 3rd gen; driver "Focusrite USB ASIO" installed.
+- Addictive Keys: VST3 at `C:\Program Files\Common Files\VST3\Addictive Keys.vst3`, also
+  standalone.
+- Windows MIDI Services (MIDI 2.0, multi-client) installed.
+- Piano: model unknown, was not connected when checked.
+- JUCE ASIO headers are bundled in JUCE 9 (`juce_audio_devices/native/asio`); no Steinberg
+  SDK download needed.
+- git user: `pawko`. `gh` CLI is **not** installed; pushing works through git's saved
+  credentials.
+
+## Setup after a fresh Windows install
+
+The user planned to reset the PC. These are not in the repo and must be redone:
+
+1. Git for Windows.
+2. Visual Studio 2026 (Community or Build Tools) with **Desktop development with C++**
+   (defaults: MSVC latest, Windows 11 SDK, C++ CMake tools).
+3. CMake: `winget install --id Kitware.CMake -e`
+4. JUCE: `git clone --depth 1 --branch 9.0.7 https://github.com/juce-framework/JUCE.git external/JUCE`
+5. Focusrite Control (for the ASIO driver), Addictive Keys via XLN installer.
+6. Clone the repo: `git clone https://github.com/pawelszajwaj/glitter.git`
+
+## Open questions for the user
+
+- Piano model and connection (USB or 5-pin + interface)?

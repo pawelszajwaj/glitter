@@ -11,6 +11,12 @@ Live piano visualizer (C++20 / JUCE / CMake). Read these before doing anything:
   `CMakePresets.json`, the docs, and merging. Hands out tasks.
 - **Worker** — any other agent. Works on exactly the task(s) it was given.
 
+## Coordinator handoff
+
+At ~50–60% context, the coordinator updates `docs/HANDOFF.md` (current state, decisions,
+open questions), commits and pushes, and tells the user to start a fresh coordinator session.
+A new coordinator reads `docs/HANDOFF.md` after the files above.
+
 ## Worker rules
 
 - Work only in your lane's folder (Lane A `src/audio`, Lane B `src/render`, Lane C
