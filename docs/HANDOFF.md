@@ -18,8 +18,13 @@ starts a fresh coordinator session that begins by reading this file.
   steady-state allocations, Addictive Keys plays over Focusrite ASIO (log shows output peaks).
   Not verified: settings window by eye, real piano, sound quality (user).
 - Still open from Phase 1: the **Visuals** settings page is empty → folded into V-006.
-- **Phase 3 started: V-001 (setup system)** given to one worker on branch `v-001-setup-system`.
-  After it merges, run V-002..V-005 in parallel; confirm element/weather lists with the user
+- **V-001 merged** (1c5d1d9): `render::Setup` JSON presets, `LayerRegistry`, `SetupLibrary`
+  (built-ins Midnight + Aurora, user files in `%APPDATA%\Glitter\setups\`), live switch via
+  `Renderer::setSetup()` (keeps live layers of the same type; 0 GL-thread allocations),
+  F6/Shift+F6 cycle, F5 reload, `--setup "<name>"`, picker on the Visuals page. Format and
+  extension guide: `docs/SETUPS.md`. Reviewed: user JSON loaded, F6 live switch at 60 fps.
+  Not verified: Shift+F6, right-click menu, settings picker by eye, Linux.
+- **Next: V-002..V-005 in parallel**; confirm element/weather lists with the user
   first. Old lane worktrees/branches can be cleaned up once the user agrees.
 
 ### Earlier state (first coordinator)

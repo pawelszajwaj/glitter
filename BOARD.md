@@ -118,7 +118,7 @@ and the colours. The user wants many built-in setups *and* full customization.
 
 | ID | Task | Status | Owner | Needs |
 |---|---|---|---|---|
-| V-001 | Setup system: preset format, load/save, switch live | in progress | v-001-worker | Phase 1 merged |
+| V-001 | Setup system: preset format, load/save, switch live | done | v-001-worker | Phase 1 merged |
 | V-002 | Colour setups | todo | — | V-001 |
 | V-003 | Element setups | todo | — | V-001 |
 | V-004 | Weather setups | todo | — | V-001 |
@@ -142,6 +142,8 @@ and the colours. The user wants many built-in setups *and* full customization.
   `render::RenderSettings` (VSync, note speed, particles, bloom) and the theme picker.
 - **V-006** — settings-window page to pick a setup, tweak its parameters live, save as a
   new user setup.
+- How to add a layer type or a built-in setup: `docs/SETUPS.md` (one registration line each;
+  built-in order ranges: core 0–99, colour 100s, elements 200s, weather 300s, special 400s).
 - Parallel split once V-001 is done: one worker per family (colour, elements, weather,
   special); each adds layers in its own files under `src/render/` and registers its setups.
 - Rules: original looks only (nothing copied from Embers/Synthesia), no per-frame allocation,
