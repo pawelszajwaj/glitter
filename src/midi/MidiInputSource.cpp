@@ -1,5 +1,7 @@
 #include "MidiInputSource.h"
 
+#include "MidiThru.h"
+
 namespace glitter::midi
 {
 MidiInputSource::MidiInputSource() = default;
@@ -79,6 +81,9 @@ void MidiInputSource::handleIncomingMidiMessage (juce::MidiInput*, const juce::M
 
     if (auto* s = sink)
         converter.handle (message, *s, getEventClockSeconds());
+
+    if (auto* t = thruTarget.load (std::memory_order_acquire))
+        t->push (message);
 }
 
 void MidiInputSource::timerCallback()
@@ -151,6 +156,9 @@ void MidiInputSource::closeDevice()
 
     if (sink != nullptr)
         converter.releaseAll (*sink, getEventClockSeconds());
+
+    if (auto* t = thruTarget.load())
+        t->pushAllNotesOff();
 
     juce::Logger::writeToLog ("MIDI: closed " + current.name);
     current = {};

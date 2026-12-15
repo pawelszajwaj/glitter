@@ -26,6 +26,8 @@ MainComponent::MainComponent (const AppOptions& options)
     {
         auto input = std::make_unique<midi::MidiInputSource>();
         input->setPreferredDevice (settings.getMidiInputIdentifier(), settings.getMidiInputName());
+        midiThru.configure (settings.getMidiThruEnabled(), { settings.getMidiThruName(), settings.getMidiThruIdentifier() });
+        input->setThru (&midiThru);
         midiInput = input.get();
         noteSource = std::move (input);
     }
@@ -109,6 +111,14 @@ void MainComponent::setMidiInputDevice (const midi::MidiDeviceEntry& device)
 
     if (midiInput != nullptr)
         midiInput->setPreferredDevice (device.identifier, device.name);
+}
+
+void MainComponent::setMidiThru (bool enabled, const midi::MidiDeviceEntry& output)
+{
+    settings.setMidiThru (enabled, output.identifier, output.name);
+
+    if (! demoMode)
+        midiThru.configure (enabled, output);
 }
 
 midi::MidiDeviceEntry MainComponent::getChosenMidiInput()

@@ -2,6 +2,7 @@
 
 #include "app/MainComponent.h"
 #include "midi/MidiInputSource.h"
+#include "midi/MidiThru.h"
 
 namespace glitter
 {
@@ -48,6 +49,15 @@ SettingsComponent::SettingsComponent (MainComponent& o,
     midiInputBox.onChange = [this] { midiInputChosen(); };
     styleNote (midiStatus);
     addAndMakeVisible (midiStatus);
+
+    addAndMakeVisible (thruToggle);
+    thruToggle.onClick = [this] { thruChanged(); };
+    addAndMakeVisible (thruOutputBox);
+    thruOutputBox.setTitle ("MIDI thru output");
+    thruOutputBox.setTextWhenNothingSelected ("Choose an output port");
+    thruOutputBox.onChange = [this] { thruChanged(); };
+    styleNote (thruStatus);
+    addAndMakeVisible (thruStatus);
 
     // Audio / Visuals
     audioPlaceholder.setText ("Audio device (ASIO / WASAPI) and the instrument plugin are set here "
@@ -98,6 +108,7 @@ SettingsComponent::SettingsComponent (MainComponent& o,
     addAndMakeVisible (fileLocation);
 
     refreshMidi();
+    refreshThru();
     refreshDisplay();
     setSize (560, 10);
     setSize (560, getIdealHeight());
@@ -113,6 +124,7 @@ SettingsComponent::~SettingsComponent()
 void SettingsComponent::timerCallback()
 {
     refreshMidi();
+    refreshThru();
     refreshDisplay();
 }
 
@@ -168,6 +180,64 @@ void SettingsComponent::midiInputChosen()
     // missingItemId: keep the current (absent) choice
 
     refreshMidi();
+}
+
+void SettingsComponent::refreshThru()
+{
+    auto& settings = owner.getSettings();
+    const midi::MidiDeviceEntry chosen { settings.getMidiThruName(), settings.getMidiThruIdentifier() };
+    const auto outputs = midi::MidiThru::getAvailableOutputs();
+    const auto chosenIndex = midi::MidiDevicePicker::findPreferred (outputs, chosen.identifier, chosen.name);
+    const auto hasChoice = chosen.identifier.isNotEmpty() || chosen.name.isNotEmpty();
+    const auto missing = (hasChoice && chosenIndex < 0) ? chosen : midi::MidiDeviceEntry {};
+
+    if (outputs != listedOutputs || ! (missing == missingThru) || thruOutputBox.getNumItems() == 0)
+    {
+        listedOutputs = outputs;
+        missingThru = missing;
+        thruOutputBox.clear (juce::dontSendNotification);
+
+        if (missingThru.name.isNotEmpty() || missingThru.identifier.isNotEmpty())
+            thruOutputBox.addItem (missingThru.name + " (not connected)", missingItemId);
+
+        for (int i = 0; i < listedOutputs.size(); ++i)
+            thruOutputBox.addItem (listedOutputs.getReference (i).name, firstDeviceId + i);
+    }
+
+    thruOutputBox.setSelectedId (! hasChoice ? 0 : (chosenIndex >= 0 ? firstDeviceId + chosenIndex : missingItemId),
+                                 juce::dontSendNotification);
+    thruToggle.setToggleState (settings.getMidiThruEnabled(), juce::dontSendNotification);
+
+    auto& thru = owner.getMidiThru();
+    juce::String status;
+
+    if (! settings.getMidiThruEnabled())
+        status = "Off. Forwards the piano to another port, e.g. a virtual port for an app that "
+                 "can't share the piano.";
+    else if (owner.isDemoMode())
+        status = "Demo mode: thru is off (it forwards real MIDI input only).";
+    else if (! hasChoice)
+        status = "Choose an output port.";
+    else if (thru.isOpen())
+        status = "Sending to " + thru.getOpenOutput().name
+               + "   (" + juce::String (thru.getNumForwarded()) + " messages forwarded)";
+    else
+        status = "Waiting for the output port to appear.";
+
+    thruStatus.setText (status, juce::dontSendNotification);
+}
+
+void SettingsComponent::thruChanged()
+{
+    const auto id = thruOutputBox.getSelectedId();
+    auto& settings = owner.getSettings();
+    midi::MidiDeviceEntry output { settings.getMidiThruName(), settings.getMidiThruIdentifier() };
+
+    if (id >= firstDeviceId && id - firstDeviceId < listedOutputs.size())
+        output = listedOutputs.getReference (id - firstDeviceId);
+
+    owner.setMidiThru (thruToggle.getToggleState(), output);
+    refreshThru();
 }
 
 void SettingsComponent::refreshDisplay()
@@ -241,6 +311,12 @@ int SettingsComponent::layout (int width, bool apply)
     beginSection (midiSection);
     row (midiInputLabel, midiInputBox);
     full (midiStatus, 36);
+    {
+        place (thruToggle, { contentX, y, labelWidth, rowHeight });
+        place (thruOutputBox, { contentX + labelWidth, y, contentW - labelWidth, rowHeight });
+        y += rowHeight + rowGap;
+    }
+    full (thruStatus, 36);
     endSection (midiSection);
 
     beginSection (audioSection);

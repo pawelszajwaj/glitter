@@ -41,6 +41,8 @@ private:
     void timerCallback() override;
     void refreshMidi();
     void midiInputChosen();
+    void refreshThru();
+    void thruChanged();
     void refreshDisplay();
     int layout (int width, bool apply);
 
@@ -54,6 +56,13 @@ private:
     juce::Label midiStatus;
     juce::Array<midi::MidiDeviceEntry> listedInputs;   // what midiInputBox shows, index = item id - firstDeviceId
     midi::MidiDeviceEntry missingChoice;               // chosen device that is not connected
+
+    // MIDI thru (C-004)
+    juce::ToggleButton thruToggle { "MIDI thru to" };
+    juce::ComboBox thruOutputBox;
+    juce::Label thruStatus;
+    juce::Array<midi::MidiDeviceEntry> listedOutputs;
+    midi::MidiDeviceEntry missingThru;
 
     // Audio / Visuals: provided by Lanes A / B, or a placeholder
     std::unique_ptr<juce::Component> audioContent, visualsContent;

@@ -12,6 +12,8 @@
 
 namespace glitter::midi
 {
+class MidiThru;
+
 /** Live MIDI input as a NoteSource: opens one MIDI input device and pushes its notes and
     sustain pedal into the sink, straight from the MIDI callback.
 
@@ -51,6 +53,10 @@ public:
     bool isConnected() const noexcept             { return device != nullptr; }
     MidiDeviceEntry getCurrentDevice() const      { return current; }
 
+    /** Forwards every incoming message to `thru` too (C-004); nullptr to stop. The MidiThru
+        must outlive this source or be cleared first. */
+    void setThru (MidiThru* thru) noexcept        { thruTarget.store (thru); }
+
     /** Called on the message thread whenever a device is opened or closed. */
     std::function<void()> onConnectionChanged;
 
@@ -75,6 +81,7 @@ private:
     juce::String lastFailedIdentifier;   // so a device that refuses to open is logged once
     MidiNoteConverter converter;          // MIDI thread while open, message thread after close
     std::atomic<int> numReceived { 0 };
+    std::atomic<MidiThru*> thruTarget { nullptr };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MidiInputSource)
 };

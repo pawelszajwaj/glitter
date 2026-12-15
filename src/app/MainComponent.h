@@ -9,6 +9,7 @@
 #include "core/NoteEventQueue.h"
 #include "core/NoteSource.h"
 #include "midi/MidiDevicePicker.h"
+#include "midi/MidiThru.h"
 #include "render/Renderer.h"
 
 namespace glitter
@@ -45,6 +46,10 @@ public:
     void setMidiInputDevice (const midi::MidiDeviceEntry& device);
     midi::MidiDeviceEntry getChosenMidiInput();
 
+    /** MIDI thru (C-004): forward the input to an output port. Saved. */
+    void setMidiThru (bool enabled, const midi::MidiDeviceEntry& output);
+    midi::MidiThru& getMidiThru() noexcept           { return midiThru; }
+
     /** Borderless fullscreen on the current monitor (kiosk mode), for OBS capture. */
     void setFullscreen (bool shouldBeFullscreen);
     bool isFullscreen() const;
@@ -73,6 +78,8 @@ private:
 
     AppSettings settings;          // first: everything below may read it while constructing
     const bool demoMode;
+
+    midi::MidiThru midiThru;       // before noteSource: must outlive the MIDI input
 
     NoteEventQueue noteQueue;      // -> renderer (GL thread is the consumer)
     NoteFanout noteFanout;         // what the note source pushes into; feeds noteQueue (+ audio, A-002)
