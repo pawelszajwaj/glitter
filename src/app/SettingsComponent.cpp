@@ -93,8 +93,7 @@ SettingsComponent::SettingsComponent (MainComponent& o,
     fpsToggle.onClick = [this] { owner.setShowFps (fpsToggle.getToggleState()); };
 
     styleNote (keyRangeNote);
-    keyRangeNote.setText ("Note: the renderer does not apply the key range yet (pending a Lane B API); "
-                          "the choice is saved.", juce::dontSendNotification);
+    keyRangeNote.setText ("The keyboard and notes are redrawn for the chosen range.", juce::dontSendNotification);
     addAndMakeVisible (keyRangeNote);
 
     styleNote (shortcuts);

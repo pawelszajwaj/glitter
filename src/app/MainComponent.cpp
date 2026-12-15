@@ -2,6 +2,7 @@
 
 #include "app/SettingsComponent.h"
 #include "app/SettingsWindow.h"
+#include "audio/AudioSettingsComponent.h"
 #include "core/DemoNoteSource.h"
 #include "midi/MidiInputSource.h"
 
@@ -101,7 +102,7 @@ void MainComponent::closeSettings()
 
 std::unique_ptr<juce::Component> MainComponent::createAudioSettings()
 {
-    return nullptr; // Lane A: the audio engine's settings component goes here (A-001..A-003)
+    return std::make_unique<audio::AudioSettingsComponent> (audioEngine);
 }
 
 std::unique_ptr<juce::Component> MainComponent::createVisualsSettings()
@@ -173,8 +174,7 @@ void MainComponent::setKeyRange (KeyRange newRange)
 {
     keyRange = newRange;
     settings.setKeyRange (newRange);
-    // The renderer has no key-range API yet (KeyboardLayout is Lane B's, GL thread only).
-    // Requested from Lane B: render::Renderer::setKeyRange (lowestNote, highestNote).
+    renderer.setKeyRange (newRange.lowestNote, newRange.highestNote);
 }
 
 //==============================================================================
