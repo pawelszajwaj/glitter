@@ -14,7 +14,7 @@ namespace glitter::render
 
     - On every strike, a burst of sparks leaves the top of the key: count, speed and
       brightness from velocity. They fly up in a fan, slow down in the air and fall back.
-    - While a key is held (or pedal-held, the same) it sheds a slow trickle of
+    - While a key is held (or pedal-held, per RenderSettings::pedal) it sheds a slow trickle of
       small embers that float upwards. Emission is a rate per second, not per frame.
 
     Each spark is drawn as a soft streak stretched along its motion, white-hot at first and
@@ -64,7 +64,7 @@ private:
 
     void emit (const FrameContext& frame);
     void burst (int note, float velocity, const FrameContext& frame);
-    void ember (int note, float velocity, const FrameContext& frame);
+    void ember (int note, float velocity, bool faint, const FrameContext& frame);
     void buildVertices (const FrameContext& frame);
     void draw (const FrameContext& frame);
 

@@ -38,6 +38,12 @@ MainComponent::MainComponent (const AppOptions& options)
 
     noteSource->start (noteFanout);
 
+    // Pedal display: --pedal wins (for this run only), else the saved choice.
+    setPedalDisplay (render::RenderSettings::pedalDisplayFromString (options.pedalDisplay.isNotEmpty()
+                                                                         ? options.pedalDisplay
+                                                                         : settings.getPedalDisplay()),
+                     false);
+
     // V-001: visual setup: --setup wins (for this run only), else the saved choice.
     setupLibrary.reload();
     {
@@ -144,6 +150,16 @@ bool MainComponent::selectSetup (const juce::String& name, bool remember)
     setupToastUntil = juce::Time::getMillisecondCounterHiRes() * 0.001 + 2.0;
     updateOverlays();
     return true;
+}
+
+void MainComponent::setPedalDisplay (render::RenderSettings::PedalDisplay pedal, bool remember)
+{
+    auto s = renderer.getSettings();
+    s.pedal = pedal;
+    renderer.setSettings (s);
+
+    if (remember)
+        settings.setPedalDisplay (render::RenderSettings::toString (pedal));
 }
 
 void MainComponent::cycleSetup (int steps)

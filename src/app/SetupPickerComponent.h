@@ -27,6 +27,8 @@ private:
     juce::ComboBox setupBox;
     juce::TextButton folderButton { "Open setups folder" };
     juce::Label note;
+    juce::Label pedalLabel { {}, "Sustain pedal" };
+    juce::ComboBox pedalBox;
     juce::StringArray listedNames;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SetupPickerComponent)

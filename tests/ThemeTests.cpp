@@ -1,3 +1,4 @@
+#include "render/RenderSettings.h"
 #include "render/Theme.h"
 
 namespace glitter::render
@@ -35,6 +36,20 @@ public:
             auto t = Theme::mono();
             expect (t.getNoteColour (21, 21, 108) == t.palette[0]);
             expect (t.getNoteColour (100, 21, 108) == t.palette[0]);
+        }
+
+        beginTest ("pedal display: names round-trip, unknown gives held");
+        {
+            using RS = glitter::render::RenderSettings;
+            using P = RS::PedalDisplay;
+
+            for (auto p : { P::off, P::held, P::lines })
+                expect (RS::pedalDisplayFromString (RS::toString (p)) == p);
+
+            expect (RS::pedalDisplayFromString ("LINES") == P::lines);
+            expect (RS::pedalDisplayFromString ("") == P::held);
+            expect (RS::pedalDisplayFromString ("nonsense") == P::held);
+            expect (RS {}.pedal == P::held);
         }
 
         beginTest ("built-in themes: named, unique, findable, sane");

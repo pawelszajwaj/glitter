@@ -8,6 +8,7 @@ namespace glitter::render
 namespace
 {
 constexpr double releaseFadeSeconds = 0.18;
+constexpr float sustainedLevel = 0.6f;    // PedalDisplay::lines: pedal-held keys glow dimmer
 constexpr float glowHeightLogical = 46.0f;
 } // namespace
 
@@ -22,15 +23,27 @@ KeyboardLayer::Light KeyboardLayer::getLight (int note, const FrameContext& fram
 
     const auto& noteColour = frame.noteColours[static_cast<size_t> (note)];
 
-    // A pedal-held key lights exactly like a held one.
-    if (key.down || key.sustained)
+    using PedalDisplay = RenderSettings::PedalDisplay;
+    const auto pedal = frame.settings.pedal;
+
+    if (key.down || (key.sustained && pedal == PedalDisplay::held))
         return { strength, noteColour };
 
+    if (key.sustained && pedal == PedalDisplay::lines)
+        return { strength * sustainedLevel, frame.settings.theme.sustained };
+
     // Short fade-out after the note stops sounding, in the colour it had last.
-    const auto fade = 1.0 - (frame.time - key.endTime) / releaseFadeSeconds;
+    // With the pedal display off, the fade starts when the finger lifts.
+    const auto endTime = (pedal == PedalDisplay::off && ! key.down) ? key.releaseTime : key.endTime;
+    const auto fade = 1.0 - (frame.time - endTime) / releaseFadeSeconds;
 
     if (fade <= 0.0)
         return {};
+
+    const bool endedByPedal = key.endTime > key.releaseTime + 1.0e-6;
+
+    if (endedByPedal && pedal == PedalDisplay::lines)
+        return { strength * sustainedLevel * (float) juce::jmin (1.0, fade), frame.settings.theme.sustained };
 
     return { strength * (float) juce::jmin (1.0, fade), noteColour };
 }

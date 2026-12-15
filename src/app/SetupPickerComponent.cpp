@@ -33,7 +33,22 @@ SetupPickerComponent::SetupPickerComponent (MainComponent& o)
     note.setColour (juce::Label::textColourId, juce::Colours::grey);
     addAndMakeVisible (note);
 
-    setSize (400, 62);
+    addAndMakeVisible (pedalLabel);
+    pedalBox.setTitle ("Sustain pedal");
+    pedalBox.addItem ("Off - notes end when the finger lifts", 1);
+    pedalBox.addItem ("Held - pedal-held notes look like held keys", 2);
+    pedalBox.addItem ("Lines - thin stem while the pedal holds a note", 3);
+    pedalBox.onChange = [this]
+    {
+        using P = render::RenderSettings::PedalDisplay;
+        const auto id = pedalBox.getSelectedId();
+
+        if (id > 0)
+            owner.setPedalDisplay (id == 1 ? P::off : id == 3 ? P::lines : P::held, true);
+    };
+    addAndMakeVisible (pedalBox);
+
+    setSize (400, 100);
     refresh();
     startTimerHz (4);
 }
@@ -47,7 +62,11 @@ void SetupPickerComponent::resized()
     row.removeFromRight (8);
     setupBox.setBounds (row);
     r.removeFromTop (6);
-    note.setBounds (r);
+    note.setBounds (r.removeFromTop (28));
+    r.removeFromTop (6);
+    row = r.removeFromTop (28);
+    pedalLabel.setBounds (row.removeFromLeft (110));
+    pedalBox.setBounds (row);
 }
 
 void SetupPickerComponent::timerCallback()
@@ -65,6 +84,13 @@ void SetupPickerComponent::refresh()
         setupBox.clear (juce::dontSendNotification);
         setupBox.addItemList (names, 1);
     }
+
+    using P = render::RenderSettings::PedalDisplay;
+    const auto pedal = owner.getPedalDisplay();
+    const int pedalId = pedal == P::off ? 1 : pedal == P::lines ? 3 : 2;
+
+    if (pedalBox.getSelectedId() != pedalId)
+        pedalBox.setSelectedId (pedalId, juce::dontSendNotification);
 
     const auto current = listedNames.indexOf (owner.getSetupName());
 

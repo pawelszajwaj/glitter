@@ -43,7 +43,7 @@ struct Theme
     std::array<Rgba, 4> palette {};
     int splitNote = 60;                 // middle C
     Rgba leftHand, rightHand;
-    Rgba sustained;                     // pedal-held notes: trail stems, keys, embers
+    Rgba sustained;                     // pedal-held notes with RenderSettings::PedalDisplay::lines
     Rgba hot;                           // white-hot: trail cores, fresh sparks
 
     // Glow.

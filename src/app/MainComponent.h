@@ -71,6 +71,10 @@ public:
     void cycleSetup (int steps);   // V-001: +1 next, -1 previous; saved
     void reloadSetups();           // V-001: re-reads the setups folder, re-applies the current one
 
+    /** How sustain-pedal-held notes are drawn; `remember` saves it as the choice. */
+    void setPedalDisplay (render::RenderSettings::PedalDisplay, bool remember);
+    render::RenderSettings::PedalDisplay getPedalDisplay() const { return renderer.getSettings().pedal; }
+
     void mouseDown (const juce::MouseEvent&) override;
     void parentHierarchyChanged() override;
 

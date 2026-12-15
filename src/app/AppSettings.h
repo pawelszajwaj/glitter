@@ -53,6 +53,10 @@ public:
     juce::String getSetupName();                // V-001
     void setSetupName (const juce::String&);    // V-001
 
+    // How sustain-pedal-held notes are drawn: "off", "held" (default) or "lines"
+    juce::String getPedalDisplay();
+    void setPedalDisplay (const juce::String&);
+
     /** Writes now if anything changed. */
     void save();
 

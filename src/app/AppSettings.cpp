@@ -13,6 +13,7 @@ const char* const keyRange       = "display.keyRange";
 const char* const showFps        = "display.showFps";
 const char* const fullscreen     = "display.fullscreen";
 const char* const setupName      = "visuals.setup";   // V-001
+const char* const pedalDisplay   = "visuals.pedal";   // off / held / lines
 } // namespace keys
 
 AppSettings::AppSettings()
@@ -75,6 +76,9 @@ void AppSettings::setFullscreen (bool f)   { getFile().setValue (keys::fullscree
 
 juce::String AppSettings::getSetupName()              { return getFile().getValue (keys::setupName); }   // V-001
 void AppSettings::setSetupName (const juce::String& n) { getFile().setValue (keys::setupName, n); }       // V-001
+
+juce::String AppSettings::getPedalDisplay()              { return getFile().getValue (keys::pedalDisplay, "held"); }
+void AppSettings::setPedalDisplay (const juce::String& p) { getFile().setValue (keys::pedalDisplay, p); }
 
 void AppSettings::save()
 {
