@@ -51,7 +51,14 @@ starts a fresh coordinator session that begins by reading this file.
     connected — Windows saw 0 MIDI inputs**), F3 FPS, F11 fullscreen, right-click menu, settings
     window (`%APPDATA%\Glitter\Glitter.settings`) with Audio/Visuals placeholders, MIDI thru.
     Request for Lane B: `render::Renderer::setKeyRange(int lowestNote, int highestNote)`.
-  - **Lane B still working** at time of writing.
+  - **Lane B reported done** (needs review, not merged): branch `b-001-005-visuals`, B-001–B-005.
+    Its final report has no details; read its session (`local_61e0f8dd-fe3d-46d4-9849-e2bbdc3e476a`)
+    or the branch log for FPS numbers. Debug-only env vars for testing: `GLITTER_VSYNC=0`,
+    `GLITTER_THEME=<name>`. Check that `Renderer::setKeyRange` (Lane C's request) exists;
+    if not, it's a follow-up.
+  - All three lanes are finished; nothing is running. Next: review B, C, A in that order,
+    ask the user before each merge, then wire A's settings component and B's settings/themes
+    into C's settings window.
   - Testing gotcha: Glitter is single-instance and all builds share `%TEMP%\Glitter\glitter-debug.log`,
     so parallel workers' test runs interfere. Consider allowing multiple instances in Debug.
   - Likely cross-lane follow-ups: renderer key-range API (C-003 → Lane B), wiring
