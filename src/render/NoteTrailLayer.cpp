@@ -1,0 +1,155 @@
+#include "NoteTrailLayer.h"
+
+#include "KeyboardLayout.h"
+
+namespace glitter::render
+{
+using namespace juce::gl;
+
+namespace
+{
+constexpr float minWidthRatio = 0.50f;      // of the key width, at velocity 0
+constexpr float minBrightness = 0.40f;      // at velocity 0
+constexpr float stemWidthRatio = 0.45f;     // pedal-sustained part, relative to the bar
+constexpr float stemBrightness = 0.55f;
+constexpr float fadeZoneRatio = 0.40f;      // top part of the space above the keys where trails fade
+constexpr float minAlphaAtTop = 0.15f;
+constexpr float headHeightLogical = 7.0f;   // bright leading edge at the top of a bar
+constexpr float minLengthLogical = 2.0f;
+
+float alphaAt (const float y, const float fadeStart) noexcept
+{
+    if (y >= fadeStart)
+        return 1.0f;
+
+    const auto t = juce::jlimit (0.0f, 1.0f, y / fadeStart);
+    return minAlphaAtTop + (1.0f - minAlphaAtTop) * t;
+}
+
+Rgba scaled (Rgba c, float alpha) noexcept
+{
+    return c.withAlpha (c.a * alpha);
+}
+} // namespace
+
+void NoteTrailLayer::render (const FrameContext& frame)
+{
+    const auto& layout = frame.layout;
+    const auto area = layout.getBounds();
+
+    tracker.update (frame.keyboard, layout.getLowestNote(), layout.getHighestNote());
+
+    if (area.isEmpty() || area.getY() <= 0.0f)
+        return;
+
+    const Geometry g { area.getY(),
+                       juce::jmax (1.0f, frame.settings.noteSpeed * frame.scale),
+                       area.getY() * fadeZoneRatio,
+                       frame.scale,
+                       frame.time };
+
+    // A trail is gone once its bottom has risen past the top of the view.
+    const auto margin = 4.0f * g.scale;
+    tracker.removeEndedBefore (frame.time - (double) ((g.keyTop + margin) / g.pixelsPerSecond));
+
+    glBlendFunc (GL_SRC_ALPHA, GL_ONE);   // additive: overlapping light adds up
+
+    for (const auto& trail : tracker)
+        drawTrail (trail, frame, g);
+}
+
+void NoteTrailLayer::drawTrail (const NoteTrail& trail, const FrameContext& frame, const Geometry& g)
+{
+    const auto& layout = frame.layout;
+    const auto key = layout.getKeyBounds (trail.note);
+
+    if (key.isEmpty())
+        return;
+
+    const auto yAt = [&g] (double t)
+    {
+        return g.keyTop - (float) juce::jmax (0.0, g.now - t) * g.pixelsPerSecond;
+    };
+
+    const auto bottom = trail.ended ? yAt (trail.end) : g.keyTop;
+
+    if (bottom < 0.0f)
+        return;
+
+    auto top = yAt (trail.start);
+    const auto minLength = minLengthLogical * g.scale;
+    top = juce::jmin (top, bottom - minLength);
+    const auto releaseY = juce::jlimit (top, bottom, trail.released ? yAt (trail.release) : g.keyTop);
+
+    const bool black = KeyboardLayout::isBlackKey (trail.note);
+    const auto keyWidth = black ? key.getWidth() : layout.getWhiteKeyWidth() * 0.82f;
+    const auto width = keyWidth * (minWidthRatio + (1.0f - minWidthRatio) * trail.velocity);
+    const auto brightness = minBrightness + (1.0f - minBrightness) * trail.velocity;
+    const auto cx = key.getCentreX();
+    auto& quads = frame.quads;
+
+    // Pedal-sustained stem: from the finger release down to where the sound ended.
+    if (bottom > releaseY)
+    {
+        const auto stem = colours.sustained.withAlpha (brightness * stemBrightness);
+        drawBar (quads, g, cx, juce::jmax (2.0f * g.scale, width * stemWidthRatio), releaseY, bottom,
+                 stem.withMultipliedAlpha (0.5f), stem, 0.6f);
+    }
+
+    // Played part: from the strike down to the finger release.
+    if (releaseY > top)
+    {
+        drawBar (quads, g, cx, width, top, releaseY,
+                 colours.held.withAlpha (0.55f * brightness),
+                 colours.held.interpolatedWith (colours.core, 0.55f * trail.velocity).withAlpha (0.95f * brightness),
+                 1.0f);
+
+        // Bright leading edge: the moment the key was struck.
+        const auto headHeight = juce::jmin (releaseY - top, headHeightLogical * g.scale);
+        const auto head = colours.core.withAlpha (0.8f * brightness);
+        addFaded (quads, g, { cx - width * 0.5f, top, width, headHeight },
+                  head, head, head.withAlpha (0.0f), head.withAlpha (0.0f));
+    }
+}
+
+void NoteTrailLayer::drawBar (QuadBatch& quads, const Geometry& g, float cx, float width, float top, float bottom,
+                              Rgba edge, Rgba centre, float haloAmount)
+{
+    const auto half = width * 0.5f;
+    const auto halo = width * 0.65f;
+    const auto haloColour = edge.withAlpha (edge.a * 0.35f * haloAmount);
+    const auto clear = edge.withAlpha (0.0f);
+    const auto h = bottom - top;
+
+    // Soft halo either side, then the body: edge colour at the sides, brighter in the middle.
+    addFaded (quads, g, { cx - half - halo, top, halo, h }, clear, haloColour);
+    addFaded (quads, g, { cx + half, top, halo, h }, haloColour, clear);
+    addFaded (quads, g, { cx - half, top, half, h }, edge, centre);
+    addFaded (quads, g, { cx, top, half, h }, centre, edge);
+}
+
+void NoteTrailLayer::addFaded (QuadBatch& quads, const Geometry& g, juce::Rectangle<float> r, Rgba left, Rgba right)
+{
+    addFaded (quads, g, r, left, right, left, right);
+}
+
+void NoteTrailLayer::addFaded (QuadBatch& quads, const Geometry& g, juce::Rectangle<float> r,
+                               Rgba tl, Rgba tr, Rgba bl, Rgba br)
+{
+    // Fade out towards the top of the view. The fade is linear above fadeStart and flat
+    // below it, so split a quad that crosses fadeStart to keep the vertex blend exact.
+    const auto y1 = r.getY(), y2 = r.getBottom();
+
+    if (y1 < g.fadeStart && y2 > g.fadeStart)
+    {
+        const auto t = (g.fadeStart - y1) / (y2 - y1);
+        const auto ml = tl.interpolatedWith (bl, t), mr = tr.interpolatedWith (br, t);
+        addFaded (quads, g, r.withBottom (g.fadeStart), tl, tr, ml, mr);
+        addFaded (quads, g, r.withTop (g.fadeStart), ml, mr, bl, br);
+        return;
+    }
+
+    const auto a1 = alphaAt (y1, g.fadeStart), a2 = alphaAt (y2, g.fadeStart);
+    quads.addQuad (r, scaled (tl, a1), scaled (tr, a1), scaled (bl, a2), scaled (br, a2));
+}
+} // namespace glitter::render

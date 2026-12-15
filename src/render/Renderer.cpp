@@ -1,6 +1,7 @@
 #include "Renderer.h"
 
 #include "KeyboardLayer.h"
+#include "NoteTrailLayer.h"
 #include "core/NoteEventQueue.h"
 
 namespace glitter::render
@@ -17,6 +18,7 @@ constexpr float maxKeyboardHeightRatio = 0.25f; // of the window height
 Renderer::Renderer (NoteEventQueue& q)
     : queue (q)
 {
+    layers.push_back (std::make_unique<NoteTrailLayer>());
     layers.push_back (std::make_unique<KeyboardLayer>());
 
     context.setRenderer (this);
@@ -124,14 +126,14 @@ void Renderer::renderOpenGL()
     glClear (GL_COLOR_BUFFER_BIT);
     glDisable (GL_DEPTH_TEST);
     glEnable (GL_BLEND);
-    glBlendFunc (GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
     quads.setViewSize (width, height);
 
-    const FrameContext frame { keyboard, layout, quads, { 0.0f, 0.0f, width, height }, scale, now, deltaTime };
+    const FrameContext frame { keyboard, layout, quads, { 0.0f, 0.0f, width, height }, scale, now, deltaTime, settings };
 
     for (auto& layer : layers)
     {
+        glBlendFunc (GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
         layer->render (frame);
         quads.flush();
     }

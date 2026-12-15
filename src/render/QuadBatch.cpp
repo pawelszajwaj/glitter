@@ -6,7 +6,7 @@ using namespace juce::gl;
 
 namespace
 {
-constexpr size_t initialQuadCapacity = 4096;
+constexpr size_t initialQuadCapacity = 16384;
 
 const char* const vertexShaderSource = R"(
 attribute vec2 position;
@@ -91,17 +91,27 @@ void QuadBatch::addRect (juce::Rectangle<float> r, Rgba colour)
 
 void QuadBatch::addVerticalGradient (juce::Rectangle<float> r, Rgba top, Rgba bottom)
 {
+    addQuad (r, top, top, bottom, bottom);
+}
+
+void QuadBatch::addHorizontalGradient (juce::Rectangle<float> r, Rgba left, Rgba right)
+{
+    addQuad (r, left, right, left, right);
+}
+
+void QuadBatch::addQuad (juce::Rectangle<float> r, Rgba topLeft, Rgba topRight, Rgba bottomLeft, Rgba bottomRight)
+{
     if (r.isEmpty())
         return;
 
     const auto x1 = r.getX(), y1 = r.getY(), x2 = r.getRight(), y2 = r.getBottom();
 
-    addVertex (x1, y1, top);
-    addVertex (x2, y1, top);
-    addVertex (x1, y2, bottom);
-    addVertex (x2, y1, top);
-    addVertex (x2, y2, bottom);
-    addVertex (x1, y2, bottom);
+    addVertex (x1, y1, topLeft);
+    addVertex (x2, y1, topRight);
+    addVertex (x1, y2, bottomLeft);
+    addVertex (x2, y1, topRight);
+    addVertex (x2, y2, bottomRight);
+    addVertex (x1, y2, bottomLeft);
 }
 
 void QuadBatch::flush()

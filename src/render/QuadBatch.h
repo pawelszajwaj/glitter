@@ -42,6 +42,10 @@ public:
 
     void addRect (juce::Rectangle<float> r, Rgba colour);
     void addVerticalGradient (juce::Rectangle<float> r, Rgba top, Rgba bottom);
+    void addHorizontalGradient (juce::Rectangle<float> r, Rgba left, Rgba right);
+
+    /** A rectangle with its own colour at each corner (bilinear blend). */
+    void addQuad (juce::Rectangle<float> r, Rgba topLeft, Rgba topRight, Rgba bottomLeft, Rgba bottomRight);
 
     /** Draws everything added since the last flush, then empties the batch. */
     void flush();

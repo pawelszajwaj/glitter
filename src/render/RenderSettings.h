@@ -14,5 +14,8 @@ struct RenderSettings
 {
     /** Wait for the monitor's vertical blank before showing a frame (no tearing). */
     bool vsync = true;
+
+    /** How fast notes rise from the keys, in logical pixels per second. */
+    float noteSpeed = 190.0f;
 };
 } // namespace glitter::render
