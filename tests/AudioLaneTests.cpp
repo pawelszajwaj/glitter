@@ -53,6 +53,9 @@ public:
             s.pluginStateName = "Some Piano";
             const char bytes[] = { 1, 2, 3, 0, 4, 5 };
             s.pluginState.append (bytes, sizeof (bytes));
+            s.streamCopy = true;
+            s.streamCopyDevice = "CABLE Input (VB-Audio Virtual Cable)";
+            s.streamCopyGain = 0.5f;
 
             const auto check = [this, &s] (const AudioSettings& r)
             {
@@ -61,6 +64,9 @@ public:
                 expectEquals (r.bufferSize, 64);
                 expect (r.pluginState == s.pluginState);
                 expectEquals (r.pluginStateName, s.pluginStateName);
+                expect (r.streamCopy);
+                expectEquals (r.streamCopyDevice, s.streamCopyDevice);
+                expectWithinAbsoluteError (r.streamCopyGain, 0.5f, 1.0e-6f);
 
                 auto device = juce::parseXML (r.deviceStateXml);
                 expect (device != nullptr && device->hasTagName ("DEVICESETUP"));
@@ -82,6 +88,7 @@ public:
             expect (! missing.listenOnly);
             expectEquals (missing.pluginName, juce::String ("Addictive Keys"));
             expect (missing.deviceStateXml.isEmpty());
+            expect (! missing.streamCopy); // stream copy is off by default
 
             juce::XmlElement wrong ("SOMETHINGELSE");
             expectEquals (AudioSettings::fromXml (wrong).bufferSize, AudioSettings().bufferSize);
@@ -101,6 +108,11 @@ public:
             expectEquals (o2.pluginName, juce::String ("Foo"));
             expect (o2.showPluginEditor);
             expect (! o2.listenOnly);
+            expect (o2.streamCopy.isEmpty());
+
+            const auto o3 = AudioOptions::fromCommandLine (juce::StringArray { "--stream-copy", "\"CABLE Input\"" });
+            expectEquals (o3.streamCopy, juce::String ("CABLE Input"));
+            expectEquals (AudioOptions::fromCommandLine (juce::StringArray { "--stream-copy=off" }).streamCopy, juce::String ("off"));
         }
     }
 };

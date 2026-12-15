@@ -7,6 +7,7 @@ namespace
 constexpr auto rootTag = "GLITTERAUDIO";
 constexpr auto deviceTag = "DEVICE";
 constexpr auto pluginStateTag = "PLUGINSTATE";
+constexpr auto streamCopyTag = "STREAMCOPY";
 } // namespace
 
 juce::File AudioSettings::getSettingsFolder()
@@ -26,6 +27,11 @@ std::unique_ptr<juce::XmlElement> AudioSettings::toXml() const
     xml->setAttribute ("listenOnly", listenOnly);
     xml->setAttribute ("plugin", pluginName);
     xml->setAttribute ("bufferSize", bufferSize);
+
+    auto* copy = xml->createNewChildElement (streamCopyTag);
+    copy->setAttribute ("enabled", streamCopy);
+    copy->setAttribute ("device", streamCopyDevice);
+    copy->setAttribute ("gain", static_cast<double> (streamCopyGain));
 
     if (auto device = juce::parseXML (deviceStateXml))
     {
@@ -53,6 +59,13 @@ AudioSettings AudioSettings::fromXml (const juce::XmlElement& xml)
     settings.listenOnly = xml.getBoolAttribute ("listenOnly", settings.listenOnly);
     settings.pluginName = xml.getStringAttribute ("plugin", settings.pluginName);
     settings.bufferSize = xml.getIntAttribute ("bufferSize", settings.bufferSize);
+
+    if (auto* copy = xml.getChildByName (streamCopyTag))
+    {
+        settings.streamCopy = copy->getBoolAttribute ("enabled", settings.streamCopy);
+        settings.streamCopyDevice = copy->getStringAttribute ("device", settings.streamCopyDevice);
+        settings.streamCopyGain = juce::jlimit (0.0f, 1.0f, static_cast<float> (copy->getDoubleAttribute ("gain", settings.streamCopyGain)));
+    }
 
     if (auto* holder = xml.getChildByName (deviceTag))
         if (auto* device = holder->getFirstChildElement())

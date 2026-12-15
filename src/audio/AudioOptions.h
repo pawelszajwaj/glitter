@@ -13,6 +13,9 @@ namespace glitter::audio
     --audio-settings       open the audio settings component in a dialog (testing)
     --plugin-editor        open the plugin's editor window once it has loaded (testing)
     --rescan-plugins       rescan every VST3 folder before loading
+    --stream-copy <x>      stream copy for this run only (the saved setting is kept):
+                           off | default (system default output) | an output's name or part
+                           of it, e.g. "CABLE Input"
 */
 struct AudioOptions
 {
@@ -22,6 +25,7 @@ struct AudioOptions
     bool showSettings = false;
     bool showPluginEditor = false;
     bool rescanPlugins = false;
+    juce::String streamCopy;   // empty = use the saved choice; "off", "default" or a device name
 
     static AudioOptions fromCommandLine (const juce::StringArray& args)
     {
@@ -47,6 +51,7 @@ struct AudioOptions
         options.showSettings     = args.contains ("--audio-settings");
         options.showPluginEditor = args.contains ("--plugin-editor");
         options.rescanPlugins    = args.contains ("--rescan-plugins");
+        options.streamCopy       = valueAfter ("--stream-copy").trim();
         return options;
     }
 };

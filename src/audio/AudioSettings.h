@@ -18,6 +18,12 @@ struct AudioSettings
     juce::String pluginName { "Addictive Keys" };
     int bufferSize = 128;                       // preferred device buffer size, samples
 
+    // Stream copy (A-005): a copy of the plugin output on a normal Windows output, so
+    // Discord / OBS can capture it (ASIO bypasses the Windows audio engine).
+    bool streamCopy = false;
+    juce::String streamCopyDevice;              // empty = the system default output
+    float streamCopyGain = 1.0f;                // linear, 0..1
+
     // --- engine-managed ---
     juce::String deviceStateXml;                // AudioDeviceManager::createStateXml(), may be empty
     juce::String pluginStateName;               // which plugin pluginState belongs to

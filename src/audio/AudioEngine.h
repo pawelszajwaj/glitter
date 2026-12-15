@@ -6,6 +6,7 @@
 #include "audio/AudioOptions.h"
 #include "audio/AudioSettings.h"
 #include "audio/PluginPlayer.h"
+#include "audio/StreamCopyOutput.h"
 #include "core/NoteEventQueue.h"
 #include "core/NoteSink.h"
 
@@ -73,6 +74,27 @@ public:
     /** One-line description of the open device, or why there is none. */
     juce::String getDeviceDescription() const;
 
+    // --- Stream copy (A-005) -----------------------------------------------------------
+    /** A copy of the plugin output on a second, normal output (WASAPI shared on Windows), so
+        Discord / OBS can capture it; the main (ASIO) output is unchanged. Off by default;
+        when off no second device is opened. */
+    bool isStreamCopyOn() const;
+
+    /** The chosen copy output: empty = system default, else a device name (or part of one). */
+    juce::String getStreamCopyDeviceChoice() const;
+
+    /** Turns the copy on/off and picks its output (empty = system default). Saved. */
+    void setStreamCopy (bool shouldBeOn, const juce::String& deviceName);
+
+    /** Linear gain 0..1 for the copy only. Saved. */
+    void setStreamCopyGain (float gain);
+
+    /** Outputs the copy can use (rescans; message thread). */
+    juce::StringArray getStreamCopyDeviceNames();
+
+    /** One line: the copy's device and whether audio flows, or why it is off. */
+    juce::String getStreamCopyStatus();
+
     // --- Plugin (A-002 / A-003) --------------------------------------------------------
     /** Names of the instrument plugins in the scanned-plugin cache, sorted. */
     juce::StringArray getAvailablePluginNames() const;
@@ -103,6 +125,8 @@ public:
 private:
     NoteEventQueue queue;
     PluginPlayer player { queue };
+    std::unique_ptr<StreamCopyOutput> streamCopy;   // created on first use, kept until the engine dies
+    juce::String streamCopyError;
     std::atomic<bool> active { false };
 
     AudioSettings settings;
@@ -129,6 +153,9 @@ private:
     void unloadPlugin();
     void storePluginState();
     void storeDeviceState();
+    void applyStreamCopy();
+    void closeStreamCopy();
+    StreamCopyOutput& getStreamCopyOutput();
 
     std::unique_ptr<juce::PluginDescription> findPlugin (const juce::String& name) const;
     void scanForPlugin (const juce::String& name);
