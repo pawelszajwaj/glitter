@@ -2,8 +2,16 @@
 set(GLITTER_RENDER_SOURCES
     src/render/BackgroundLayer.cpp
     src/render/BloomEffect.cpp
+    src/render/BoltPath.cpp
     src/render/BuiltInSetups.cpp
     src/render/ColourSetups.cpp
+    src/render/ElementParticles.cpp
+    src/render/ElementQuadBatch.cpp
+    src/render/ElementSetups.cpp
+    src/render/ElementSkyLayer.cpp
+    src/render/ElementSparkLayer.cpp
+    src/render/ElementStrikeLayer.cpp
+    src/render/ElementTrailLayer.cpp
     src/render/FrameAllocationCounter.cpp
     src/render/JsonValues.cpp
     src/render/KeyboardLayer.cpp
@@ -24,8 +32,11 @@ set(GLITTER_RENDER_SOURCES
 
 # Logic-only render code (no GL / juce_graphics) and its tests, built into GlitterTests.
 set(GLITTER_RENDER_TEST_SOURCES
+    src/render/BoltPath.cpp
     src/render/BuiltInSetups.cpp
     src/render/ColourSetups.cpp
+    src/render/ElementParticles.cpp
+    src/render/ElementSetups.cpp
     src/render/JsonValues.cpp
     src/render/LayerParams.cpp
     src/render/LayerRegistry.cpp
@@ -34,6 +45,7 @@ set(GLITTER_RENDER_TEST_SOURCES
     src/render/Setup.cpp
     src/render/SetupLibrary.cpp
     src/render/Theme.cpp
+    tests/ElementTests.cpp
     tests/NoteTrailTrackerTests.cpp
     tests/ColourSetupTests.cpp
     tests/ParticleSystemTests.cpp
