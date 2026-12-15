@@ -51,10 +51,10 @@
 
 | ID | Task | Status | Owner | Needs |
 |---|---|---|---|---|
-| A-001 | Audio device setup (ASIO/WASAPI, buffer size, save/restore) | in progress | lane-a-audio | G-005 |
-| A-002 | Scan VST3s, load a plugin, feed it MIDI | in progress | lane-a-audio | A-001 |
-| A-003 | Plugin editor window + plugin state save/restore | in progress | lane-a-audio | A-002 |
-| A-004 | Listen-only mode (audio engine fully off) | in progress | lane-a-audio | A-001 |
+| A-001 | Audio device setup (ASIO/WASAPI, buffer size, save/restore) | done | lane-a-audio | G-005 |
+| A-002 | Scan VST3s, load a plugin, feed it MIDI | done | lane-a-audio | A-001 |
+| A-003 | Plugin editor window + plugin state save/restore | done | lane-a-audio | A-002 |
+| A-004 | Listen-only mode (audio engine fully off) | done | lane-a-audio | A-001 |
 
 - **A-001** *Done when:* Focusrite USB ASIO selectable, buffer size choosable, choice survives
   restart.
@@ -68,11 +68,11 @@
 
 | ID | Task | Status | Owner | Needs |
 |---|---|---|---|---|
-| B-001 | Rising note trails (velocity → width/brightness, sustain) | in progress | lane-b-visuals | G-005 |
-| B-002 | Particle system (sparks on note-on) | in progress | lane-b-visuals | B-001 |
-| B-003 | Glow / bloom post-process | in progress | lane-b-visuals | B-001 |
-| B-004 | Themes & colour settings (data only, UI in C-002) | in progress | lane-b-visuals | B-001 |
-| B-005 | Frame pacing: no fixed FPS cap | in progress | lane-b-visuals | G-005 |
+| B-001 | Rising note trails (velocity → width/brightness, sustain) | done | lane-b-visuals | G-005 |
+| B-002 | Particle system (sparks on note-on) | done | lane-b-visuals | B-001 |
+| B-003 | Glow / bloom post-process | done | lane-b-visuals | B-001 |
+| B-004 | Themes & colour settings (data only, UI in C-002) | done | lane-b-visuals | B-001 |
+| B-005 | Frame pacing: no fixed FPS cap | done | lane-b-visuals | G-005 |
 
 - **B-005** — VSync stays on by default and follows the monitor's refresh rate (60, 144,
   240 Hz…), never a hard-coded 60. Add a setting to turn VSync off (uncapped). Animation
@@ -88,10 +88,10 @@
 
 | ID | Task | Status | Owner | Needs |
 |---|---|---|---|---|
-| C-001 | MIDI input: list devices, open, hot-plug | in progress | lane-c-midi-app | G-005 |
-| C-002 | Settings window (MIDI, audio, plugin, visuals) + config file | in progress | lane-c-midi-app | C-001 |
-| C-003 | Borderless fullscreen, key range, FPS counter | in progress | lane-c-midi-app | G-005 |
-| C-004 | MIDI thru to a virtual port (optional fallback) | in progress | lane-c-midi-app | C-001 |
+| C-001 | MIDI input: list devices, open, hot-plug | done | lane-c-midi-app | G-005 |
+| C-002 | Settings window (MIDI, audio, plugin, visuals) + config file | done | lane-c-midi-app | C-001 |
+| C-003 | Borderless fullscreen, key range, FPS counter | done | lane-c-midi-app | G-005 |
+| C-004 | MIDI thru to a virtual port (optional fallback) | done | lane-c-midi-app | C-001 |
 
 - **C-001** *Done when:* the piano shows up, notes reach `KeyboardState`, unplug/replug
   recovers without restart.
@@ -118,7 +118,7 @@ and the colours. The user wants many built-in setups *and* full customization.
 
 | ID | Task | Status | Owner | Needs |
 |---|---|---|---|---|
-| V-001 | Setup system: preset format, load/save, switch live | todo | — | Phase 1 merged |
+| V-001 | Setup system: preset format, load/save, switch live | in progress | v-001-worker | Phase 1 merged |
 | V-002 | Colour setups | todo | — | V-001 |
 | V-003 | Element setups | todo | — | V-001 |
 | V-004 | Weather setups | todo | — | V-001 |
@@ -138,6 +138,8 @@ and the colours. The user wants many built-in setups *and* full customization.
   settling on keys).
 - **V-005** — special/custom looks, starting with **mosaic** (tile-based notes/background);
   more ideas collected here as the user brings them.
+- **V-006** — also covers the still-empty **Visuals** page of the settings window: controls for
+  `render::RenderSettings` (VSync, note speed, particles, bloom) and the theme picker.
 - **V-006** — settings-window page to pick a setup, tweak its parameters live, save as a
   new user setup.
 - Parallel split once V-001 is done: one worker per family (colour, elements, weather,

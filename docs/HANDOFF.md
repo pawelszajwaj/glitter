@@ -8,7 +8,21 @@ starts a fresh coordinator session that begins by reading this file.
 
 ---
 
-## Current state (updated 2026-12-15)
+## Current state (updated 2026-12-15, second coordinator)
+
+- **Phase 1 merged into `main`** (B, then C, then A, via branch `integration-phase1`):
+  one conflict in `src/app/MainComponent.h` (kept both). Integration commit 35ef7f6 wires
+  `MainComponent::setKeyRange` → `Renderer::setKeyRange` and puts
+  `audio::AudioSettingsComponent` into the settings window's Audio page. Verified: clean
+  build, `GlitterTests` passes, `--demo` draws trails/sparks/bloom at 59.9 fps with 0
+  steady-state allocations, Addictive Keys plays over Focusrite ASIO (log shows output peaks).
+  Not verified: settings window by eye, real piano, sound quality (user).
+- Still open from Phase 1: the **Visuals** settings page is empty → folded into V-006.
+- **Phase 3 started: V-001 (setup system)** given to one worker on branch `v-001-setup-system`.
+  After it merges, run V-002..V-005 in parallel; confirm element/weather lists with the user
+  first. Old lane worktrees/branches can be cleaned up once the user agrees.
+
+### Earlier state (first coordinator)
 
 - **G-002 done**: `cmake --preset windows` + `cmake --build --preset windows-debug` builds
   `build/windows/Glitter_artefacts/Debug/Glitter.exe`, which opens a dark "Glitter" window.
