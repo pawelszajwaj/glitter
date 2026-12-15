@@ -12,6 +12,7 @@
 
 #include <atomic>
 #include <memory>
+#include <vector>
 
 namespace glitter::audio
 {
@@ -95,20 +96,51 @@ public:
     /** One line: the copy's device and whether audio flows, or why it is off. */
     juce::String getStreamCopyStatus();
 
-    // --- Plugin (A-002 / A-003) --------------------------------------------------------
-    /** Names of the instrument plugins in the scanned-plugin cache, sorted. */
+    // --- Plugin (A-002 / A-003 / A-006) -------------------------------------------------
+    struct InstrumentInfo
+    {
+        juce::String name, vendor, file;
+    };
+
+    /** Every VST3 instrument in the plugin cache that lives in one of the plugin folders,
+        sorted by name. Effects are not included. Message thread. */
+    std::vector<InstrumentInfo> getAvailableInstruments() const;
+
+    /** Names of getAvailableInstruments(). */
     juce::StringArray getAvailablePluginNames() const;
 
     /** Name of the loaded plugin, or empty. */
     juce::String getLoadedPluginName() const;
 
-    /** Loads an instrument by name (scanning for it if it isn't in the cache), replacing the
-        current one, and saves it as the choice. Returns an error message, empty on success.
-        In listen-only mode only the choice is saved. */
+    /** Loads an instrument by name, replacing the current one, and saves it as the choice.
+        If it isn't in the cache, or a scan is running, it is loaded when the scan finishes.
+        Returns an error / status message, empty if it loaded now. In listen-only mode only
+        the choice is saved. */
     juce::String loadPlugin (const juce::String& name);
 
-    /** Rescans every VST3 folder (blocks the message thread while scanning). */
+    // --- Plugin folders (A-006) --------------------------------------------------------
+    /** The folders searched for VST3 plugins: the saved list plus any --plugin-folder. */
+    juce::StringArray getPluginFolders() const;
+
+    /** True for a folder given with --plugin-folder (this run only, not saved). */
+    bool isRunOnlyPluginFolder (const juce::String& folder) const;
+
+    /** Adds a folder (saved) and scans it. */
+    void addPluginFolder (const juce::String& folder);
+
+    /** Removes a folder (saved); its plugins disappear from the instrument list. */
+    void removePluginFolder (const juce::String& folder);
+
+    /** Scans every plugin folder for new or changed VST3 files on a background thread (no-op
+        restart if one is running). Plugins that fail are blacklisted in the cache and not
+        retried; one that crashes Glitter is blacklisted on the next scan (dead man's pedal
+        file). Sends a change message when done. */
     void rescanPlugins();
+
+    bool isScanning() const noexcept            { return scanThread != nullptr; }
+
+    /** One or two lines: scan progress, or the result of the last scan. Message thread. */
+    juce::String getScanStatus() const;
 
     /** Opens (or brings to front) the plugin's own editor window. */
     void showPluginEditor();
@@ -138,6 +170,18 @@ private:
     juce::AudioDeviceManager deviceManager;
     juce::AudioPluginFormatManager formatManager;
     juce::KnownPluginList knownPlugins;
+
+    // A-006: background scan. moduleLock is held while a VST3 module is opened for scanning
+    // (scan thread) and while a plugin instance is created / destroyed (message thread):
+    // JUCE's VST3 module table isn't thread-safe.
+    class ScanThread;
+    class LockedScanner;
+    juce::CriticalSection moduleLock;
+    LockedScanner* lockedScanner = nullptr;          // owned by knownPlugins
+    std::unique_ptr<ScanThread> scanThread;
+    bool rescanRequested = false;
+    juce::String pendingPluginName;                  // load once the scan has finished
+    juce::String lastScanResult;
     std::unique_ptr<juce::AudioPluginInstance> plugin;
     std::unique_ptr<PluginEditorWindow> editorWindow;
     std::unique_ptr<juce::DialogWindow> settingsDialog;   // non-modal; hidden on close
@@ -159,6 +203,10 @@ private:
 
     std::unique_ptr<juce::PluginDescription> findPlugin (const juce::String& name) const;
     void scanForPlugin (const juce::String& name);
+    void scanFinished();
+    void logPluginFolders() const;
+    juce::Array<juce::File> getPluginFolderFiles() const;
+    bool isInPluginFolders (const juce::String& fileOrIdentifier) const;
     void loadPluginCache();
     void savePluginCache() const;
     juce::AudioPluginFormat* getVst3Format() const;

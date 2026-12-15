@@ -113,6 +113,71 @@ public:
             const auto o3 = AudioOptions::fromCommandLine (juce::StringArray { "--stream-copy", "\"CABLE Input\"" });
             expectEquals (o3.streamCopy, juce::String ("CABLE Input"));
             expectEquals (AudioOptions::fromCommandLine (juce::StringArray { "--stream-copy=off" }).streamCopy, juce::String ("off"));
+
+            const auto o4 = AudioOptions::fromCommandLine (juce::StringArray { "--plugin-folder", "\"D:\\Music\\VST\"", "--plugin", "Foo",
+                                                                               "--plugin-folder=E:\\Synths" });
+            expectEquals (o4.pluginFolders.size(), 2);
+            expectEquals (o4.pluginFolders[0], juce::String ("D:\\Music\\VST"));
+            expectEquals (o4.pluginFolders[1], juce::String ("E:\\Synths"));
+            expectEquals (o4.pluginName, juce::String ("Foo")); // --plugin-folder isn't --plugin
+            expect (o2.pluginFolders.isEmpty());
+        }
+
+        beginTest ("plugin folder defaults: standard VST3 folders + extras that exist");
+        {
+            const auto standard = AudioSettings::getStandardVst3Folders();
+            expect (! standard.isEmpty());
+
+            juce::TemporaryFile tempDir;
+            const auto existing = tempDir.getFile();
+            expect (existing.createDirectory());
+            const auto missing = existing.getChildFile ("no-such-folder");
+
+            const auto folders = AudioSettings::makeDefaultPluginFolders (
+                standard, { existing.getFullPathName(), missing.getFullPathName(), existing.getFullPathName() + juce::File::getSeparatorString() });
+
+            expectEquals (folders.size(), standard.size() + 1); // missing extra left out, duplicate merged
+            for (int i = 0; i < standard.size(); ++i)
+                expectEquals (folders[i], standard[i]);
+            expectEquals (folders[standard.size()], existing.getFullPathName());
+            expect (! folders.contains (missing.getFullPathName()));
+
+           #if JUCE_WINDOWS
+            expect (standard[0].endsWithIgnoreCase ("\\Common Files\\VST3"));
+            expect (AudioSettings::getExtraDefaultPluginFolderCandidates().contains ("D:\\Music\\VST"));
+            expect (AudioSettings::getExtraDefaultPluginFolderCandidates().contains ("D:\\Music\\Ample Sound"));
+           #else
+            expect (AudioSettings::getExtraDefaultPluginFolderCandidates().isEmpty()); // Linux: just the defaults
+           #endif
+
+            // A fresh AudioSettings (and a file without <PLUGINFOLDERS>) uses the defaults.
+            expect (AudioSettings().pluginFolders == AudioSettings::getDefaultPluginFolders());
+            juce::XmlElement old ("GLITTERAUDIO");
+            old.setAttribute ("plugin", "Some Piano");
+            expect (AudioSettings::fromXml (old).pluginFolders == AudioSettings::getDefaultPluginFolders());
+
+            juce::StringArray list { "C:\\A" };
+            expect (! AudioSettings::addFolderIfMissing (list, "c:\\a\\"));
+            expect (! AudioSettings::addFolderIfMissing (list, "  "));
+            expect (AudioSettings::addFolderIfMissing (list, "C:\\B"));
+            expectEquals (list.size(), 2);
+        }
+
+        beginTest ("plugin folder list is saved and restored");
+        {
+            AudioSettings s;
+            s.pluginFolders = { "C:\\Program Files\\Common Files\\VST3", "E:\\My Synths", "/home/me/.vst3" };
+
+            juce::TemporaryFile temp (".xml");
+            expect (s.save (temp.getFile()));
+            const auto restored = AudioSettings::load (temp.getFile());
+            expect (restored.pluginFolders == s.pluginFolders);
+            expect (AudioSettings::fromXml (*s.toXml()).pluginFolders == s.pluginFolders);
+
+            // An empty list is the user's choice, not "use the defaults".
+            AudioSettings none;
+            none.pluginFolders.clear();
+            expect (AudioSettings::fromXml (*none.toXml()).pluginFolders.isEmpty());
         }
     }
 };

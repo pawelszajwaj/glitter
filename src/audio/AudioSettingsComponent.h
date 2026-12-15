@@ -7,7 +7,8 @@ namespace glitter::audio
 class AudioEngine;
 
 /** Ready-made audio settings panel for the settings window (C-002): listen-only toggle,
-    instrument plugin choice (+ rescan, open plugin window), stream copy for Discord / OBS
+    instrument plugin choice (+ rescan, open plugin window), the VST3 plugin folders (add /
+    remove, scan status), stream copy for Discord / OBS
     (on/off, output, volume, status) and JUCE's device selector (device type, output device,
     sample rate, buffer size).
 
@@ -16,6 +17,7 @@ class AudioEngine;
 */
 class AudioSettingsComponent final : public juce::Component,
                                      private juce::ChangeListener,
+                                     private juce::ListBoxModel,
                                      private juce::Timer
 {
 public:
@@ -34,6 +36,16 @@ private:
     juce::TextButton rescanButton { "Rescan" };
     juce::TextButton editorButton { "Open plugin window" };
     juce::Label statusLabel;
+    juce::StringArray instrumentNames;          // item id - 1 -> plugin name
+
+    juce::Label foldersHeading { {}, "Plugin folders (VST3 only, subfolders included)" };
+    juce::ListBox folderList { "Plugin folders" };
+    juce::TextButton addFolderButton { "Add..." };
+    juce::TextButton removeFolderButton { "Remove" };
+    juce::Label scanStatusLabel;
+    juce::StringArray folders;
+    std::unique_ptr<juce::FileChooser> folderChooser;
+    bool wasScanning = false;
 
     juce::Label streamHeading { {}, "Stream copy (Discord / OBS)" };
     juce::ToggleButton streamCopyButton { "Also play the sound on a Windows output, so screen share / OBS can capture it" };
@@ -49,6 +61,14 @@ private:
     void changeListenerCallback (juce::ChangeBroadcaster*) override;
     void timerCallback() override;
     void refresh();
+    void refreshPlugins();
+    void refreshFolders();
+    void chooseFolderToAdd();
+
+    // ListBoxModel (plugin folders)
+    int getNumRows() override;
+    void paintListBoxItem (int row, juce::Graphics&, int width, int height, bool selected) override;
+    void selectedRowsChanged (int lastRowSelected) override;
     void refreshStreamCopy();
     void applyStreamCopyChoice();
     void updateDeviceSelector();
