@@ -1,5 +1,7 @@
 #include "Theme.h"
 
+#include "JsonValues.h"
+
 namespace glitter::render
 {
 namespace
@@ -137,5 +139,91 @@ Theme Theme::getBuiltInTheme (const juce::String& name)
             return t;
 
     return midnight();
+}
+
+//==============================================================================
+namespace
+{
+// Every colour field, by JSON key.
+template <typename ThemeType, typename Fn>   // Theme or const Theme
+void forEachColour (ThemeType& t, Fn&& fn)
+{
+    fn ("backgroundTop", t.backgroundTop);
+    fn ("backgroundBottom", t.backgroundBottom);
+    fn ("whiteKeyTop", t.whiteKeyTop);
+    fn ("whiteKeyBottom", t.whiteKeyBottom);
+    fn ("blackKeyTop", t.blackKeyTop);
+    fn ("blackKeyBottom", t.blackKeyBottom);
+    fn ("keyBed", t.keyBed);
+    fn ("rail", t.rail);
+    fn ("leftHand", t.leftHand);
+    fn ("rightHand", t.rightHand);
+    fn ("sustained", t.sustained);
+    fn ("hot", t.hot);
+}
+
+const char* colouringName (Theme::NoteColouring c)
+{
+    switch (c)
+    {
+        case Theme::NoteColouring::single: return "single";
+        case Theme::NoteColouring::hands:  return "hands";
+        case Theme::NoteColouring::gradient:
+        default:                           return "gradient";
+    }
+}
+} // namespace
+
+juce::var Theme::toVar() const
+{
+    auto* obj = new juce::DynamicObject();
+    juce::var result (obj);
+
+    obj->setProperty ("name", name);
+    forEachColour (*this, [obj] (const char* key, const Rgba& c) { obj->setProperty (key, json::fromColour (c)); });
+    obj->setProperty ("colouring", colouringName (colouring));
+
+    juce::Array<juce::var> pal;
+    for (const auto& c : palette)
+        pal.add (json::fromColour (c));
+
+    obj->setProperty ("palette", pal);
+    obj->setProperty ("splitNote", splitNote);
+    obj->setProperty ("bloomThreshold", json::fromFloat (bloomThreshold));
+    obj->setProperty ("bloomIntensity", json::fromFloat (bloomIntensity));
+    return result;
+}
+
+Theme Theme::fromVar (const juce::var& v)
+{
+    if (v.isString())
+        return getBuiltInTheme (v.toString().trim());
+
+    auto* obj = v.getDynamicObject();
+
+    if (obj == nullptr)
+        return midnight();
+
+    const auto& props = obj->getProperties();
+    auto t = getBuiltInTheme (props["base"].toString());
+
+    if (props["name"].isString() && props["name"].toString().trim().isNotEmpty())
+        t.name = props["name"].toString().trim();
+
+    forEachColour (t, [&props] (const char* key, Rgba& c) { json::toColour (props[key], c); });
+
+    const auto colouring = props["colouring"].toString();
+    for (auto c : { NoteColouring::single, NoteColouring::gradient, NoteColouring::hands })
+        if (colouring.equalsIgnoreCase (colouringName (c)))
+            t.colouring = c;
+
+    if (const auto* pal = props["palette"].getArray())
+        for (int i = 0; i < juce::jmin (pal->size(), (int) t.palette.size()); ++i)
+            json::toColour (pal->getReference (i), t.palette[static_cast<size_t> (i)]);
+
+    t.splitNote = juce::roundToInt (json::toFloat (props["splitNote"], (float) t.splitNote, 0.0f, 127.0f));
+    t.bloomThreshold = json::toFloat (props["bloomThreshold"], t.bloomThreshold, 0.0f, 1.0f);
+    t.bloomIntensity = json::toFloat (props["bloomIntensity"], t.bloomIntensity, 0.0f, 4.0f);
+    return t;
 }
 } // namespace glitter::render

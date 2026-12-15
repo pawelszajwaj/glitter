@@ -1,10 +1,9 @@
 #include "Renderer.h"
 
-#include "BackgroundLayer.h"
 #include "BloomEffect.h"
+#include "BuiltInSetups.h"
 #include "KeyboardLayer.h"
-#include "NoteTrailLayer.h"
-#include "ParticleLayer.h"
+#include "LayerRegistry.h"
 #include "core/NoteEventQueue.h"
 
 namespace glitter::render
@@ -20,10 +19,8 @@ constexpr float maxKeyboardHeightRatio = 0.25f; // of the window height
 Renderer::Renderer (NoteEventQueue& q)
     : queue (q)
 {
-    sceneLayers.push_back (std::make_unique<BackgroundLayer>());
-    sceneLayers.push_back (std::make_unique<NoteTrailLayer>());
-    sceneLayers.push_back (std::make_unique<ParticleLayer>());
-    overlayLayers.push_back (std::make_unique<KeyboardLayer>());
+    keyboardLayer = std::make_unique<KeyboardLayer>();
+    setSetup (BuiltInSetups::getDefault());   // the app replaces it with the saved one
 
    #if JUCE_DEBUG
     // Debug aid for measuring without touching the keyboard: GLITTER_VSYNC=0 starts uncapped.
@@ -52,9 +49,7 @@ void Renderer::attachTo (juce::Component& target)
 {
     context.attachTo (target);
 
-   #if JUCE_DEBUG
-    startTimer (50);   // polls the debug hotkey
-   #endif
+    startTimer (50);   // frees swapped-out setups, logs switches; Debug: polls the hotkeys
 }
 
 void Renderer::detach()
@@ -93,8 +88,123 @@ void Renderer::setKeyRange (int lowestNote, int highestNote)
     pendingKeyRange.store ((lowestNote << 8) | highestNote, std::memory_order_release);
 }
 
+//==============================================================================
+void Renderer::setSetup (const Setup& setup)
+{
+    auto prepared = std::make_unique<PreparedSetup>();
+    prepared->name = setup.name;
+    int numScene = 0, numOverlay = 0;
+
+    for (const auto& entry : setup.layers)
+    {
+        if (! entry.enabled)
+            continue;
+
+        const auto* type = LayerRegistry::getInstance().find (entry.type);
+
+        if (type == nullptr)
+        {
+            juce::Logger::writeToLog ("Renderer: setup '" + setup.name + "': unknown layer type '" + entry.type + "', skipped");
+            continue;
+        }
+
+        PreparedSetup::Slot slot;
+        slot.typeId = type->id;
+        slot.overlay = entry.overlay;
+        slot.params = LayerParams::resolve (type->params, entry.params);
+        slot.fresh.reset (type->create());
+
+        if (slot.fresh == nullptr)
+            continue;
+
+        ++(slot.overlay ? numOverlay : numScene);
+        prepared->slots.push_back (std::move (slot));
+    }
+
+    prepared->scene.reserve (static_cast<size_t> (numScene));
+    prepared->overlay.reserve (static_cast<size_t> (numOverlay));
+
+    juce::Logger::writeToLog ("Renderer: setup '" + setup.name + "' queued: " + juce::String (numScene) + " scene + "
+                              + juce::String (numOverlay) + " overlay layers");
+
+    {
+        const juce::SpinLock::ScopedLockType lock (settingsLock);
+        setup.applyTo (pendingSettings);
+        pendingSetupName = setup.name;
+        std::swap (pendingSetup, prepared);   // a setup still pending is replaced...
+    }
+
+    settingsChanged.store (true, std::memory_order_release);
+}   // ...and freed here, outside the lock
+
+juce::String Renderer::getSetupName() const
+{
+    const juce::SpinLock::ScopedLockType lock (settingsLock);
+    return pendingSetupName;
+}
+
+void Renderer::installSetup (PreparedSetup& p)
+{
+    // GL thread, start of a frame. Keep a live layer of the same type where there is one
+    // (with its state), else take the fresh one. No allocation: the new stacks were
+    // reserved by setSetup(), and everything here only moves pointers.
+    for (auto& slot : p.slots)
+    {
+        auto& live = slot.overlay ? overlayLayers : sceneLayers;
+        LiveLayer layer;
+
+        for (auto& old : live)
+        {
+            if (old.layer != nullptr && old.typeId == slot.typeId)
+            {
+                layer = std::move (old);
+                break;
+            }
+        }
+
+        if (layer.layer == nullptr)
+        {
+            layer.typeId = slot.typeId;
+            layer.layer = std::move (slot.fresh);
+            layer.layer->contextCreated (context);
+        }
+
+        layer.layer->applyParams (slot.params);
+        (slot.overlay ? p.overlay : p.scene).push_back (std::move (layer));
+    }
+
+    // Layers that were not kept go out with `p`: free their GL resources now.
+    for (auto* stack : { &sceneLayers, &overlayLayers })
+        for (auto& old : *stack)
+            if (old.layer != nullptr)
+                old.layer->contextClosing();
+
+    std::swap (sceneLayers, p.scene);
+    std::swap (overlayLayers, p.overlay);
+}
+
+void Renderer::freeRetiredSetup()
+{
+    std::unique_ptr<PreparedSetup> retired;
+
+    {
+        const juce::SpinLock::ScopedLockType lock (retiredLock);
+        std::swap (retired, retiredSetup);
+    }
+
+    if (retired == nullptr)
+        return;
+
+    if (setupInstalled.exchange (false))
+        juce::Logger::writeToLog ("Renderer: setup '" + retired->name + "' now showing ("
+                                  + juce::String (setupSwitchMs.load(), 2) + " ms to swap in on the GL thread)");
+}   // retired layers and stacks freed here, on the message thread
+
 void Renderer::timerCallback()
 {
+    freeRetiredSetup();
+
+   #if JUCE_DEBUG
     // Debug-only hotkeys: F8 toggles VSync, F7 cycles the built-in themes. Polled so they
     // work whatever has keyboard focus; ignored while another app is in front.
     const bool front = juce::Process::isForegroundProcess();
@@ -126,6 +236,7 @@ void Renderer::timerCallback()
 
     debugVSyncKeyWasDown = f8;
     debugThemeKeyWasDown = f7;
+   #endif
 }
 
 //==============================================================================
@@ -138,9 +249,11 @@ void Renderer::newOpenGLContextCreated()
 
     bloom.create (context);
 
+    keyboardLayer->contextCreated (context);
+
     for (auto* stack : { &sceneLayers, &overlayLayers })
-        for (auto& layer : *stack)
-            layer->contextCreated (context);
+        for (auto& live : *stack)
+            live.layer->contextCreated (context);
 
     lastFrameTime = fpsWindowStart = getEventClockSeconds();
     fpsFrameCount = 0;
@@ -148,9 +261,11 @@ void Renderer::newOpenGLContextCreated()
 
 void Renderer::openGLContextClosing()
 {
+    keyboardLayer->contextClosing();
+
     for (auto* stack : { &sceneLayers, &overlayLayers })
-        for (auto& layer : *stack)
-            layer->contextClosing();
+        for (auto& live : *stack)
+            live.layer->contextClosing();
 
     bloom.release();
     quads.release();
@@ -212,7 +327,9 @@ void Renderer::renderOpenGL()
         glViewport (viewport[0], viewport[1], viewport[2], viewport[3]);
     }
 
-    // Overlay (the keyboard): sharp, on top, no glow.
+    // Overlay (the keyboard, then the setup's overlay layers): sharp, on top, no glow.
+    glEnable (GL_BLEND);
+    drawLayer (*keyboardLayer, frame);
     drawLayers (overlayLayers, frame);
 
     updateFrameRate (now);
@@ -227,12 +344,15 @@ void Renderer::drawLayers (const LayerStack& stack, const FrameContext& frame)
 {
     glEnable (GL_BLEND);
 
-    for (auto& layer : stack)
-    {
-        glBlendFunc (GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-        layer->render (frame);
-        quads.flush();
-    }
+    for (auto& live : stack)
+        drawLayer (*live.layer, frame);
+}
+
+void Renderer::drawLayer (RenderLayer& layer, const FrameContext& frame)
+{
+    glBlendFunc (GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    layer.render (frame);
+    quads.flush();
 }
 
 void Renderer::reportAllocations (double now)
@@ -261,12 +381,30 @@ void Renderer::applyPendingSettings()
 {
     if (settingsChanged.exchange (false, std::memory_order_acquire))
     {
+        std::unique_ptr<PreparedSetup> setup;
+
         {
             const juce::SpinLock::ScopedLockType lock (settingsLock);
             settings = pendingSettings;
+            std::swap (setup, pendingSetup);
         }
 
         updateNoteColours();
+
+        if (setup != nullptr)
+        {
+            const auto start = juce::Time::getHighResolutionTicks();
+            installSetup (*setup);
+            setupSwitchMs.store ((float) (juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - start) * 1000.0));
+            setupInstalled.store (true);
+
+            // Hand the swapped-out layers to the message thread to free.
+            {
+                const juce::SpinLock::ScopedLockType lock (retiredLock);
+                std::swap (setup, retiredSetup);
+            }
+            // `setup` is now an older retired one the timer had not freed yet (rare), or null.
+        }
     }
 
     const auto range = pendingKeyRange.exchange (-1, std::memory_order_acquire);

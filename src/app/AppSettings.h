@@ -49,6 +49,10 @@ public:
     bool getFullscreen();
     void setFullscreen (bool fullscreen);
 
+    // Visuals (V-001): name of the chosen render::Setup; empty = the default
+    juce::String getSetupName();                // V-001
+    void setSetupName (const juce::String&);    // V-001
+
     /** Writes now if anything changed. */
     void save();
 

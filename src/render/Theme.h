@@ -66,5 +66,18 @@ struct Theme
 
     /** The built-in theme with this name (case-insensitive), or midnight() if none matches. */
     static Theme getBuiltInTheme (const juce::String& name);
+
+    // JSON (V-001), used by setups. Colours are [r, g, b, a] floats or "#RRGGBB(AA)";
+    // colouring is "single" / "gradient" / "hands"; palette is an array of 4 colours.
+
+    /** Every field, so toVar() -> fromVar() gives back an identical theme. */
+    juce::var toVar() const;
+
+    /** Reads a theme: either a built-in theme's name ("Aurora"), or an object whose
+        optional "base" names the built-in theme that missing fields come from (default
+        Midnight). Unknown keys and values of the wrong type are ignored. */
+    static Theme fromVar (const juce::var& v);
+
+    bool operator== (const Theme&) const = default;
 };
 } // namespace glitter::render

@@ -1,6 +1,7 @@
 #include "ParticleLayer.h"
 
 #include "KeyboardLayout.h"
+#include "LayerRegistry.h"
 #include "core/KeyboardState.h"
 
 #include <cmath>
@@ -51,11 +52,35 @@ void main()
     gl_FragColor = vec4 (rgb, vColour.a * (glow + core));
 }
 )";
+
+const LayerRegistration registration { LayerType::of<ParticleLayer> ("particles", "Sparks") };
 } // namespace
 
 ParticleLayer::ParticleLayer()
 {
     vertices.reserve (static_cast<size_t> (ParticleSystem::capacity) * 6);
+}
+
+ParamSpecs ParticleLayer::getParamSpecs()
+{
+    return { ParamSpec::number ("bursts", "Sparks per strike", 1.0f, 0.0f, 4.0f),
+             ParamSpec::number ("embers", "Embers", 1.0f, 0.0f, 4.0f),
+             ParamSpec::number ("speed", "Spark speed", 1.0f, 0.1f, 3.0f),
+             ParamSpec::number ("spread", "Spread", 1.0f, 0.1f, 3.0f),
+             ParamSpec::number ("gravity", "Gravity", 1.0f, -2.0f, 3.0f),
+             ParamSpec::number ("size", "Size", 1.0f, 0.2f, 4.0f),
+             ParamSpec::toggle ("flare", "Strike flare", true) };
+}
+
+void ParticleLayer::applyParams (const LayerParams& p)
+{
+    burstScale = p.getNumber ("bursts", 1.0f);
+    emberScale = p.getNumber ("embers", 1.0f);
+    speedScale = p.getNumber ("speed", 1.0f);
+    spreadScale = p.getNumber ("spread", 1.0f);
+    gravityScale = p.getNumber ("gravity", 1.0f);
+    sizeScale = p.getNumber ("size", 1.0f);
+    drawFlare = p.getToggle ("flare", true);
 }
 
 void ParticleLayer::contextCreated (juce::OpenGLContext& context)
@@ -109,7 +134,7 @@ void ParticleLayer::contextClosing()
 void ParticleLayer::render (const FrameContext& frame)
 {
     emit (frame);
-    particles.update ((float) frame.deltaTime, gravityLogical * frame.scale, dragPerSecond);
+    particles.update ((float) frame.deltaTime, gravityLogical * frame.scale * gravityScale, dragPerSecond);
     buildVertices (frame);
     draw (frame);
 }
@@ -140,7 +165,7 @@ void ParticleLayer::emit (const FrameContext& frame)
             continue;
 
         // Embers: a steady rate per second while the note sounds, independent of frame rate.
-        const float perSecond = amount * (2.5f + 8.0f * key.velocity) * (key.down ? 1.0f : 0.4f);
+        const float perSecond = amount * emberScale * (2.5f + 8.0f * key.velocity) * (key.down ? 1.0f : 0.4f);
         emberDebt[idx] += perSecond * (float) frame.deltaTime;
 
         while (emberDebt[idx] >= 1.0f)
@@ -158,10 +183,10 @@ void ParticleLayer::burst (int note, float velocity, const FrameContext& frame)
     const float s = frame.scale;
     const float top = layout.getBounds().getY();
     const float amount = juce::jlimit (0.0f, 2.0f, frame.settings.particleAmount);
-    const int count = juce::roundToInt (amount * (6.0f + 40.0f * std::pow (velocity, 1.4f)));
-    const float spread = juce::degreesToRadians (22.0f + 26.0f * velocity);
+    const int count = juce::roundToInt (amount * burstScale * (6.0f + 40.0f * std::pow (velocity, 1.4f)));
+    const float spread = juce::degreesToRadians (22.0f + 26.0f * velocity) * spreadScale;
     const auto& colour = frame.noteColours[static_cast<size_t> (note)];
-    const float speed = (burstSpeedMin + (burstSpeedMax - burstSpeedMin) * velocity) * s;
+    const float speed = (burstSpeedMin + (burstSpeedMax - burstSpeedMin) * velocity) * s * speedScale;
 
     for (int i = 0; i < count; ++i)
     {
@@ -175,7 +200,7 @@ void ParticleLayer::burst (int note, float velocity, const FrameContext& frame)
         p.vx = v * std::sin (a);
         p.vy = -v * std::cos (a);
         p.life = rand (0.6f, 1.4f) * (0.8f + 0.4f * velocity);
-        p.size = rand (1.7f, 3.0f) * (0.8f + 0.5f * velocity) * s;
+        p.size = rand (1.7f, 3.0f) * (0.8f + 0.5f * velocity) * s * sizeScale;
         p.r = colour.r;  p.g = colour.g;  p.b = colour.b;
         p.brightness = 0.6f + 0.4f * velocity;
         p.heat = rand (0.4f, 1.0f);
@@ -183,6 +208,9 @@ void ParticleLayer::burst (int note, float velocity, const FrameContext& frame)
         if (! particles.spawn (p))
             return;
     }
+
+    if (! drawFlare)
+        return;
 
     // Impact flare: a short, wide, motionless flash where the key meets the trail.
     Particle flare;
@@ -210,7 +238,7 @@ void ParticleLayer::ember (int note, float velocity, bool sustained, const Frame
     p.vx = rand (-18.0f, 18.0f) * s;
     p.vy = -rand (50.0f, 120.0f) * s;
     p.life = rand (0.9f, 1.8f);
-    p.size = rand (1.4f, 2.4f) * s;
+    p.size = rand (1.4f, 2.4f) * s * sizeScale;
     p.r = c.r;  p.g = c.g;  p.b = c.b;
     p.brightness = (0.35f + 0.35f * velocity) * (sustained ? 0.7f : 1.0f);
     p.heat = rand (0.0f, 0.3f);
