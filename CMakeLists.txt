@@ -20,12 +20,19 @@ endif()
 
 add_subdirectory("${GLITTER_JUCE_DIR}" "${CMAKE_BINARY_DIR}/JUCE" EXCLUDE_FROM_ALL)
 
+# ---- Sources -----------------------------------------------------------------
+# src/core depends on juce_core only, so the test executable can compile it too.
+set(GLITTER_CORE_SOURCES
+    src/core/KeyboardState.cpp
+    src/core/NoteEventQueue.cpp)
+
 # ---- App ---------------------------------------------------------------------
 juce_add_gui_app(Glitter
     PRODUCT_NAME "Glitter"
     COMPANY_NAME "Glitter")
 
 target_sources(Glitter PRIVATE
+    ${GLITTER_CORE_SOURCES}
     src/Main.cpp
     src/app/MainComponent.cpp)
 
@@ -57,3 +64,31 @@ target_link_libraries(Glitter
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags
         juce::juce_recommended_warning_flags)
+
+# ---- Tests -------------------------------------------------------------------
+# GlitterTests runs every juce::UnitTest in tests/. Run it directly, or from the build
+# dir with `ctest -C Debug`.
+enable_testing()
+
+juce_add_console_app(GlitterTests
+    PRODUCT_NAME "GlitterTests")
+
+target_sources(GlitterTests PRIVATE
+    ${GLITTER_CORE_SOURCES}
+    tests/TestMain.cpp
+    tests/NoteEventQueueTests.cpp
+    tests/KeyboardStateTests.cpp)
+
+target_include_directories(GlitterTests PRIVATE src)
+
+target_compile_definitions(GlitterTests PRIVATE
+    JUCE_USE_CURL=0)
+
+target_link_libraries(GlitterTests
+    PRIVATE
+        juce::juce_core
+    PUBLIC
+        juce::juce_recommended_config_flags
+        juce::juce_recommended_warning_flags)
+
+add_test(NAME GlitterTests COMMAND GlitterTests)
