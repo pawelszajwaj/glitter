@@ -95,9 +95,23 @@ void Renderer::setSetup (const Setup& setup)
     prepared->name = setup.name;
     int numScene = 0, numOverlay = 0;
 
+    // V-006: the keyboard is not a stacked layer; a "keyboard" entry only configures it.
+    // Without one it gets the defaults, so every setup sets the keyboard's whole look.
+    {
+        const SetupLayer* keyboardEntry = nullptr;
+
+        for (const auto& entry : setup.layers)
+            if (entry.type == KeyboardLayer::typeId && keyboardEntry == nullptr)
+                keyboardEntry = &entry;
+
+        prepared->keyboardParams = LayerParams::resolve (KeyboardLayer::getParamSpecs(),
+                                                         keyboardEntry != nullptr ? keyboardEntry->params : juce::NamedValueSet{});
+        prepared->keyboardVisible = keyboardEntry == nullptr || keyboardEntry->enabled;
+    }
+
     for (const auto& entry : setup.layers)
     {
-        if (! entry.enabled)
+        if (! entry.enabled || entry.type == KeyboardLayer::typeId)
             continue;
 
         const auto* type = LayerRegistry::getInstance().find (entry.type);
@@ -148,6 +162,9 @@ void Renderer::installSetup (PreparedSetup& p)
     // GL thread, start of a frame. Keep a live layer of the same type where there is one
     // (with its state), else take the fresh one. No allocation: the new stacks were
     // reserved by setSetup(), and everything here only moves pointers.
+    keyboardLayer->applyParams (p.keyboardParams);
+    keyboardVisible = p.keyboardVisible;
+
     for (auto& slot : p.slots)
     {
         auto& live = slot.overlay ? overlayLayers : sceneLayers;
@@ -329,7 +346,10 @@ void Renderer::renderOpenGL()
 
     // Overlay (the keyboard, then the setup's overlay layers): sharp, on top, no glow.
     glEnable (GL_BLEND);
-    drawLayer (*keyboardLayer, frame);
+
+    if (keyboardVisible)
+        drawLayer (*keyboardLayer, frame);
+
     drawLayers (overlayLayers, frame);
 
     updateFrameRate (now);

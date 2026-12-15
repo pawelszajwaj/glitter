@@ -32,7 +32,8 @@ namespace glitter::render
     With bloom off in RenderSettings, the scene layers draw straight to the screen.
 
     Setups (V-001): which scene / overlay layers exist and their parameters come from the
-    current Setup (setSetup()); the keyboard is always there. Layers are created through
+    current Setup (setSetup()); the keyboard is always there, and a setup's "keyboard" entry
+    (V-006) only sets its parameters or hides it. Layers are created through
     LayerRegistry, so adding a layer type needs no change here.
 
     Frame pacing: JUCE's GL thread renders continuously; the swap interval decides the rate.
@@ -103,6 +104,8 @@ private:
 
         juce::String name;
         std::vector<Slot> slots;
+        LayerParams keyboardParams;   // V-006: the "keyboard" entry's, or the defaults
+        bool keyboardVisible = true;
         LayerStack scene, overlay;   // reserved; swapped with the live stacks
     };
 
@@ -148,6 +151,7 @@ private:
     QuadBatch quads;
     LayerStack sceneLayers;     // back to front, drawn into the bloom buffer (they glow)
     std::unique_ptr<RenderLayer> keyboardLayer;   // always there, sharp, above the scene
+    bool keyboardVisible = true;                  // V-006: a setup's "keyboard" entry can hide it
     LayerStack overlayLayers;   // the setup's overlay layers, sharp, above the keyboard
     BloomEffect bloom;
     float lastWidth = 0.0f, lastHeight = 0.0f, lastScale = 0.0f;

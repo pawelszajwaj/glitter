@@ -6,9 +6,9 @@ namespace glitter
 {
 class MainComponent;
 
-/** V-001: the Visuals section of the settings window, for now just a setup picker (the
-    full setup editor is V-006): a list of every setup, and a button that opens the
-    folder for the user's own *.json setups. Follows changes made with F6 while open.
+/** V-001: the Visuals section of the settings window: a list of every setup, "Edit setup..."
+    (opens the setup editor, V-006), a button that opens the folder for the user's own
+    *.json setups, and the sustain pedal display. Follows changes made with F6 while open.
 */
 class SetupPickerComponent final : public juce::Component,
                                    private juce::Timer
@@ -26,6 +26,7 @@ private:
     juce::Label setupLabel { {}, "Setup" };
     juce::ComboBox setupBox;
     juce::TextButton folderButton { "Open setups folder" };
+    juce::TextButton editButton { "Edit setup..." };   // V-006
     juce::Label note;
     juce::Label pedalLabel { {}, "Sustain pedal" };
     juce::ComboBox pedalBox;

@@ -26,6 +26,11 @@ namespace glitter::render
       speed    0.1–3, spark launch speed     spread   0.1–3, width of the spark fan
       gravity  -2–3, negative = sparks float up    size  0.2–4, spark and ember size
       flare    on/off, the short flash where the key meets the trail
+    V-006:
+      burstsOn     on/off, sparks fly out when a key is pressed
+      embersOn     on/off, embers rise while a key is held
+      colourSource note (the Theme's note colour) | custom (customColour)
+      customColour spark / ember colour for colourSource custom
 */
 class ParticleLayer final : public RenderLayer
 {
@@ -51,6 +56,14 @@ private:
     float burstScale = 1.0f, emberScale = 1.0f, speedScale = 1.0f, spreadScale = 1.0f;
     float gravityScale = 1.0f, sizeScale = 1.0f;
     bool drawFlare = true;
+    bool burstsOn = true, embersOn = true;   // V-006
+    bool customColour = false;
+    Rgba ownColour { 1.0f, 0.7f, 0.3f, 1.0f };
+
+    const Rgba& getColour (int note, const FrameContext& frame) const noexcept
+    {
+        return customColour ? ownColour : frame.noteColours[static_cast<size_t> (note)];
+    }
 
     ParticleSystem particles;
     juce::Random random;

@@ -69,7 +69,11 @@ ParamSpecs ParticleLayer::getParamSpecs()
              ParamSpec::number ("spread", "Spread", 1.0f, 0.1f, 3.0f),
              ParamSpec::number ("gravity", "Gravity", 1.0f, -2.0f, 3.0f),
              ParamSpec::number ("size", "Size", 1.0f, 0.2f, 4.0f),
-             ParamSpec::toggle ("flare", "Strike flare", true) };
+             ParamSpec::toggle ("flare", "Strike flare", true),
+             ParamSpec::toggle ("burstsOn", "Sparks when a key is pressed", true),
+             ParamSpec::toggle ("embersOn", "Embers while a key is held", true),
+             ParamSpec::choice ("colourSource", "Spark colour", { "note", "custom" }, 0),
+             ParamSpec::colour ("customColour", "Custom spark colour", { 1.0f, 0.7f, 0.3f, 1.0f }) };
 }
 
 void ParticleLayer::applyParams (const LayerParams& p)
@@ -81,6 +85,10 @@ void ParticleLayer::applyParams (const LayerParams& p)
     gravityScale = p.getNumber ("gravity", 1.0f);
     sizeScale = p.getNumber ("size", 1.0f);
     drawFlare = p.getToggle ("flare", true);
+    burstsOn = p.getToggle ("burstsOn", true);
+    embersOn = p.getToggle ("embersOn", true);
+    customColour = p.getChoice ("colourSource", 0) == 1;
+    ownColour = p.getColour ("customColour", ownColour);
 }
 
 void ParticleLayer::contextCreated (juce::OpenGLContext& context)
@@ -157,7 +165,7 @@ void ParticleLayer::emit (const FrameContext& frame)
             emberDebt[idx] = 0.0f;
 
             // Skip stale strikes, e.g. everything pressed while the window was hidden.
-            if (visible && amount > 0.0f && frame.time - key.pressTime < 0.25)
+            if (visible && burstsOn && amount > 0.0f && frame.time - key.pressTime < 0.25)
                 burst (n, key.velocity, frame);
         }
 
@@ -165,7 +173,7 @@ void ParticleLayer::emit (const FrameContext& frame)
         const auto pedal = frame.settings.pedal;
         const bool pedalOnly = ! key.down;   // still sounding only because of the pedal
 
-        if (! visible || amount <= 0.0f || ! key.isSounding() || (pedalOnly && pedal == PedalDisplay::off))
+        if (! visible || ! embersOn || amount <= 0.0f || ! key.isSounding() || (pedalOnly && pedal == PedalDisplay::off))
             continue;
 
         // Embers: a steady rate per second while the note sounds, independent of frame rate.
@@ -191,7 +199,7 @@ void ParticleLayer::burst (int note, float velocity, const FrameContext& frame)
     const float amount = juce::jlimit (0.0f, 2.0f, frame.settings.particleAmount);
     const int count = juce::roundToInt (amount * burstScale * (6.0f + 40.0f * std::pow (velocity, 1.4f)));
     const float spread = juce::degreesToRadians (22.0f + 26.0f * velocity) * spreadScale;
-    const auto& colour = frame.noteColours[static_cast<size_t> (note)];
+    const auto& sparkColour = getColour (note, frame);
     const float speed = (burstSpeedMin + (burstSpeedMax - burstSpeedMin) * velocity) * s * speedScale;
 
     for (int i = 0; i < count; ++i)
@@ -207,7 +215,7 @@ void ParticleLayer::burst (int note, float velocity, const FrameContext& frame)
         p.vy = -v * std::cos (a);
         p.life = rand (0.6f, 1.4f) * (0.8f + 0.4f * velocity);
         p.size = rand (1.7f, 3.0f) * (0.8f + 0.5f * velocity) * s * sizeScale;
-        p.r = colour.r;  p.g = colour.g;  p.b = colour.b;
+        p.r = sparkColour.r;  p.g = sparkColour.g;  p.b = sparkColour.b;
         p.brightness = 0.6f + 0.4f * velocity;
         p.heat = rand (0.4f, 1.0f);
 
@@ -224,7 +232,7 @@ void ParticleLayer::burst (int note, float velocity, const FrameContext& frame)
     flare.y = top;
     flare.life = 0.18f + 0.12f * velocity;
     flare.size = key.getWidth() * (0.8f + 0.6f * velocity);
-    flare.r = colour.r;  flare.g = colour.g;  flare.b = colour.b;
+    flare.r = sparkColour.r;  flare.g = sparkColour.g;  flare.b = sparkColour.b;
     flare.brightness = 0.35f + 0.45f * velocity;
     flare.heat = 1.0f;
     flare.gravityScale = 0.0f;
@@ -236,7 +244,7 @@ void ParticleLayer::ember (int note, float velocity, bool faint, const FrameCont
     const auto& layout = frame.layout;
     const auto key = layout.getKeyBounds (note);
     const float s = frame.scale;
-    const auto& c = faint ? frame.settings.theme.sustained : frame.noteColours[static_cast<size_t> (note)];
+    const auto& c = faint ? frame.settings.theme.sustained : getColour (note, frame);
 
     Particle p;
     p.x = key.getCentreX() + rand (-0.3f, 0.3f) * key.getWidth();

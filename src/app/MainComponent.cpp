@@ -3,6 +3,9 @@
 #include "app/SettingsComponent.h"
 #include "app/SettingsWindow.h"
 #include "app/SetupPickerComponent.h" // V-001
+#include "app/EditorScript.h"          // V-006
+#include "app/SetupEditorComponent.h"  // V-006
+#include "app/SetupEditorWindow.h"     // V-006
 #include "audio/AudioSettingsComponent.h"
 #include "core/DemoNoteSource.h"
 #include "midi/MidiInputSource.h"
@@ -65,6 +68,10 @@ MainComponent::MainComponent (const AppOptions& options)
     showFps = settings.getShowFps();
     fullscreenRestorePending = settings.getFullscreen();
     settingsPending = options.openSettings;
+    setupEditorPending = options.editSetup;   // V-006
+
+    if (options.editorScript.isNotEmpty())    // V-006
+        editorScript = std::make_unique<EditorScript> (*this, juce::File::getCurrentWorkingDirectory().getChildFile (options.editorScript));
 
     gearOverlay.onClick = [this] { openSettings(); };
 
@@ -77,6 +84,8 @@ MainComponent::MainComponent (const AppOptions& options)
 MainComponent::~MainComponent()
 {
     stopTimer();
+    editorScript = nullptr;       // V-006
+    setupEditorWindow = nullptr;  // V-006
     settingsWindow = nullptr;
     applyFullscreen (false); // leave kiosk mode without changing the saved setting
 
@@ -177,6 +186,67 @@ void MainComponent::reloadSetups()
         selectSetup (setupLibrary.getSetups().front().name, false);
 }
 
+//============================================================================== V-006
+void MainComponent::openSetupEditor()
+{
+    if (setupEditorWindow == nullptr)
+    {
+        setupEditorWindow = std::make_unique<SetupEditorWindow> (std::make_unique<SetupEditorComponent> (*this));
+        setupEditorWindow->onCloseRequested = [safeThis = SafePointer<MainComponent> (this)]
+        {
+            juce::MessageManager::callAsync ([safeThis] { if (safeThis != nullptr) safeThis->closeSetupEditor(); });
+        };
+    }
+
+    setupEditorWindow->setAlwaysOnTop (isFullscreen());
+    setupEditorWindow->setVisible (true);
+    setupEditorWindow->toFront (true);
+}
+
+void MainComponent::closeSetupEditor()
+{
+    setupEditorWindow = nullptr;
+    settings.save();
+}
+
+SetupEditorComponent* MainComponent::getSetupEditor() noexcept
+{
+    return setupEditorWindow != nullptr ? &setupEditorWindow->getEditor() : nullptr;
+}
+
+juce::Result MainComponent::saveUserSetup (const render::Setup& setup)
+{
+    const auto result = setupLibrary.saveUserSetup (setup);
+
+    if (result.wasOk())
+        selectSetup (setup.name, true);
+
+    return result;
+}
+
+juce::Result MainComponent::renameUserSetup (const juce::String& oldName, const juce::String& newName)
+{
+    const bool showing = renderer.getSetupName().equalsIgnoreCase (oldName);
+    const auto result = setupLibrary.renameUserSetup (oldName, newName);
+
+    if (result.wasOk() && showing)
+        selectSetup (newName, true);
+
+    return result;
+}
+
+juce::Result MainComponent::deleteUserSetup (const juce::String& name)
+{
+    const auto* before = setupLibrary.getRelative (name, -1);
+    const auto fallback = before != nullptr ? before->name : juce::String();
+    const auto result = setupLibrary.deleteUserSetup (name);
+
+    if (result.wasOk() && ! selectSetup (fallback, true))
+        selectSetup (setupLibrary.getSetups().front().name, true);
+
+    return result;
+}
+
 void MainComponent::setMidiInputDevice (const midi::MidiDeviceEntry& device)
 {
     settings.setMidiInput (device.identifier, device.name);
@@ -221,6 +291,12 @@ void MainComponent::applyFullscreen (bool shouldBeFullscreen)
     {
         settingsWindow->setAlwaysOnTop (shouldBeFullscreen);
         settingsWindow->toFront (false);
+    }
+
+    if (setupEditorWindow != nullptr)   // V-006
+    {
+        setupEditorWindow->setAlwaysOnTop (shouldBeFullscreen);
+        setupEditorWindow->toFront (false);
     }
 }
 
@@ -290,6 +366,12 @@ bool MainComponent::keyPressed (const juce::KeyPress& key, juce::Component*)
         return true;
     }
 
+    if (key == juce::KeyPress ('e', juce::ModifierKeys::commandModifier, 0))   // V-006
+    {
+        openSetupEditor();
+        return true;
+    }
+
     return false;
 }
 
@@ -349,6 +431,7 @@ void MainComponent::showMenu()
     juce::PopupMenu menu;
     menu.addItem ("Settings...\tCtrl+,", [this] { openSettings(); });
     menu.addSubMenu ("Visual setup", setups); // V-001
+    menu.addItem ("Edit setup...\tCtrl+E", [this] { openSetupEditor(); }); // V-006
     menu.addSeparator();
     menu.addItem ("Fullscreen\tF11", true, isFullscreen(), [this] { setFullscreen (! isFullscreen()); });
     menu.addItem ("Show FPS\tF3", true, showFps, [this] { setShowFps (! showFps); });
@@ -370,6 +453,12 @@ void MainComponent::timerCallback()
     {
         settingsPending = false;
         openSettings();
+    }
+
+    if (setupEditorPending && isShowing())   // V-006
+    {
+        setupEditorPending = false;
+        openSetupEditor();
     }
 
     // The GL view covers this component, so mouse movement is polled rather than relying on

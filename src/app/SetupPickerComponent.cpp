@@ -27,7 +27,11 @@ SetupPickerComponent::SetupPickerComponent (MainComponent& o)
     };
     addAndMakeVisible (folderButton);
 
-    note.setText ("Your own setups: *.json files in that folder (F5 reloads them). F6 cycles.",
+    editButton.setTooltip ("Change colours, layers, keyboard, sparks and background; save your own (Ctrl+E)");
+    editButton.onClick = [this] { owner.openSetupEditor(); };   // V-006
+    addAndMakeVisible (editButton);
+
+    note.setText ("Edit setup changes everything live and saves your own setups. F6 cycles setups, F5 reloads the folder.",
                   juce::dontSendNotification);
     note.setFont (juce::FontOptions (13.0f));
     note.setColour (juce::Label::textColourId, juce::Colours::grey);
@@ -48,7 +52,7 @@ SetupPickerComponent::SetupPickerComponent (MainComponent& o)
     };
     addAndMakeVisible (pedalBox);
 
-    setSize (400, 100);
+    setSize (400, 134);
     refresh();
     startTimerHz (4);
 }
@@ -58,9 +62,13 @@ void SetupPickerComponent::resized()
     auto r = getLocalBounds();
     auto row = r.removeFromTop (28);
     setupLabel.setBounds (row.removeFromLeft (110));
-    folderButton.setBounds (row.removeFromRight (150));
-    row.removeFromRight (8);
     setupBox.setBounds (row);
+    r.removeFromTop (6);
+    row = r.removeFromTop (28);   // V-006
+    row.removeFromLeft (110);
+    editButton.setBounds (row.removeFromLeft (130));
+    row.removeFromLeft (8);
+    folderButton.setBounds (row.removeFromLeft (150));
     r.removeFromTop (6);
     note.setBounds (r.removeFromTop (28));
     r.removeFromTop (6);

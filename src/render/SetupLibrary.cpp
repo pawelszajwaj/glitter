@@ -16,7 +16,9 @@ juce::File SetupLibrary::getUserFolder()
 void SetupLibrary::reload (const juce::File& userFolder)
 {
     setups.clear();
+    files.clear();
     problems.clear();
+    folder = userFolder;
 
     for (auto& s : BuiltInSetups::getAll())
         add (std::move (s));
@@ -24,10 +26,11 @@ void SetupLibrary::reload (const juce::File& userFolder)
     const auto numBuiltIn = setups.size();
 
     std::vector<Setup> user;
-    loadFolder (userFolder, user, problems);
+    std::vector<juce::File> userFiles;
+    loadFolder (userFolder, user, problems, &userFiles);
 
-    for (auto& s : user)
-        add (std::move (s));
+    for (size_t i = 0; i < user.size(); ++i)
+        add (std::move (user[i]), userFiles[i]);
 
     juce::Logger::writeToLog ("Setups: " + juce::String ((int) numBuiltIn) + " built-in, "
                               + juce::String ((int) (setups.size() - numBuiltIn)) + " from "
@@ -37,30 +40,36 @@ void SetupLibrary::reload (const juce::File& userFolder)
         juce::Logger::writeToLog ("Setups: skipped " + p);
 }
 
-void SetupLibrary::loadFolder (const juce::File& folder, std::vector<Setup>& out, juce::StringArray& problemsOut)
+void SetupLibrary::loadFolder (const juce::File& dir, std::vector<Setup>& out, juce::StringArray& problemsOut,
+                               std::vector<juce::File>* filesOut)
 {
-    if (! folder.isDirectory())
+    if (! dir.isDirectory())
         return;
 
-    auto files = folder.findChildFiles (juce::File::findFiles, false, "*.json");
-    std::sort (files.begin(), files.end(), [] (const juce::File& a, const juce::File& b)
+    auto found = dir.findChildFiles (juce::File::findFiles, false, "*.json");
+    std::sort (found.begin(), found.end(), [] (const juce::File& a, const juce::File& b)
     {
         return a.getFileName().compareNatural (b.getFileName()) < 0;
     });
 
-    for (const auto& file : files)
+    for (const auto& file : found)
     {
         Setup s;
         const auto result = Setup::loadFrom (file, s);
 
         if (result.wasOk())
+        {
             out.push_back (std::move (s));
+
+            if (filesOut != nullptr)
+                filesOut->push_back (file);
+        }
         else
             problemsOut.add (file.getFileName() + ": " + result.getErrorMessage());
     }
 }
 
-void SetupLibrary::add (Setup setup)
+void SetupLibrary::add (Setup setup, juce::File file)
 {
     if (setup.name.isEmpty())
         setup.name = "Untitled";
@@ -71,6 +80,7 @@ void SetupLibrary::add (Setup setup)
         setup.name = base + " (" + juce::String (n) + ")";
 
     setups.push_back (std::move (setup));
+    files.push_back (std::move (file));
 }
 
 juce::StringArray SetupLibrary::getNames() const
@@ -111,5 +121,115 @@ const Setup* SetupLibrary::getRelative (const juce::String& name, int steps) con
 
     const auto next = ((i + steps) % count + count) % count;
     return &setups[static_cast<size_t> (next)];
+}
+//============================================================================== V-006
+bool SetupLibrary::isBuiltIn (const juce::String& name) const
+{
+    return getFile (name) == juce::File();
+}
+
+juce::File SetupLibrary::getFile (const juce::String& name) const
+{
+    const auto i = indexOf (name);
+    return i >= 0 ? files[static_cast<size_t> (i)] : juce::File();
+}
+
+bool SetupLibrary::isNameTaken (const juce::String& name, const juce::String& except) const
+{
+    const auto n = name.trim();
+
+    if (n.isEmpty())
+        return true;
+
+    return indexOf (n) >= 0 && ! n.equalsIgnoreCase (except.trim());
+}
+
+juce::File SetupLibrary::makeNewFile (const juce::File& dir, const juce::String& name)
+{
+    auto base = juce::File::createLegalFileName (name.trim()).trim();
+
+    if (base.isEmpty() || base.containsOnly ("."))
+        base = "Setup";
+
+    auto file = dir.getChildFile (base + ".json");
+
+    for (int n = 2; file.exists(); ++n)
+        file = dir.getChildFile (base + " " + juce::String (n) + ".json");
+
+    return file;
+}
+
+juce::Result SetupLibrary::saveUserSetup (const Setup& setup)
+{
+    const auto name = setup.name.trim();
+
+    if (name.isEmpty())
+        return juce::Result::fail ("a setup needs a name");
+
+    if (indexOf (name) >= 0 && isBuiltIn (name))
+        return juce::Result::fail ("'" + name + "' is a built-in setup; save it under a new name");
+
+    auto file = getFile (name);
+
+    if (file == juce::File())
+        file = makeNewFile (folder, name);
+
+    auto toWrite = setup;
+    toWrite.name = name;
+    const auto result = toWrite.saveTo (file);
+
+    juce::Logger::writeToLog ("Setups: " + juce::String (result.wasOk() ? "saved '" : "could not save '") + name
+                              + "' to " + file.getFullPathName());
+    reloadFolder();
+    return result;
+}
+
+juce::Result SetupLibrary::renameUserSetup (const juce::String& oldName, const juce::String& newName)
+{
+    const auto i = indexOf (oldName);
+    const auto name = newName.trim();
+
+    if (i < 0)
+        return juce::Result::fail ("no setup named '" + oldName + "'");
+
+    if (isBuiltIn (oldName))
+        return juce::Result::fail ("built-in setups can't be renamed; duplicate it instead");
+
+    if (isNameTaken (name, oldName))
+        return juce::Result::fail (name.isEmpty() ? "a setup needs a name" : "there already is a setup called '" + name + "'");
+
+    const auto oldFile = files[static_cast<size_t> (i)];
+    auto renamed = setups[static_cast<size_t> (i)];
+    renamed.name = name;
+
+    // The file follows the name; keep the old file if the new name maps to the same one.
+    const auto wantedFile = oldFile.getParentDirectory().getChildFile (juce::File::createLegalFileName (name) + ".json");
+    const auto newFile = wantedFile == oldFile ? oldFile : makeNewFile (oldFile.getParentDirectory(), name);
+    auto result = renamed.saveTo (newFile);
+
+    if (result.wasOk() && newFile != oldFile && ! oldFile.deleteFile())
+        result = juce::Result::fail ("saved as " + newFile.getFileName() + " but could not remove " + oldFile.getFileName());
+
+    juce::Logger::writeToLog ("Setups: renamed '" + oldName + "' to '" + name + "' (" + newFile.getFileName() + ")"
+                              + (result.wasOk() ? "" : ": " + result.getErrorMessage()));
+    reloadFolder();
+    return result;
+}
+
+juce::Result SetupLibrary::deleteUserSetup (const juce::String& name, bool toTrash)
+{
+    if (indexOf (name) < 0)
+        return juce::Result::fail ("no setup named '" + name + "'");
+
+    if (isBuiltIn (name))
+        return juce::Result::fail ("built-in setups can't be deleted");
+
+    const auto file = getFile (name);
+    const bool ok = toTrash ? file.moveToTrash() : file.deleteFile();
+
+    juce::Logger::writeToLog ("Setups: " + juce::String (ok ? "deleted '" : "could not delete '") + name + "' ("
+                              + file.getFullPathName() + (toTrash ? ", to the recycle bin)" : ")"));
+    reloadFolder();
+    return ok ? juce::Result::ok() : juce::Result::fail ("could not delete " + file.getFullPathName());
 }
 } // namespace glitter::render

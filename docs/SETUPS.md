@@ -1,4 +1,4 @@
-# Visual setups (V-001)
+# Visual setups (V-001, editor V-006)
 
 A **setup** is a named visual preset: which layers are drawn, in what order, each layer's
 parameters, the colours (`Theme`) and the look fields of `RenderSettings` (note speed,
@@ -16,6 +16,53 @@ particle amount, bloom on/off and amount; VSync is *not* part of a setup).
 In the app: **F6** / **Shift+F6** next / previous setup (saved), **F5** reloads the setups
 folder, right-click menu → *Visual setup*, settings window → *Visuals*, and
 `Glitter.exe --setup "<name>"` starts with a setup (for that run only).
+
+## The setup editor (V-006)
+
+Settings → Visuals → **Edit setup...**, the right-click menu, or **Ctrl+E** open the
+*Edit setup* window (`--edit-setup` opens it at start-up). It edits a copy of the setup that
+is showing, and every change shows live:
+
+- **General**: note speed, spark amount, glow on/off and amount.
+- **Colours**: every `Theme` colour as a swatch (click → colour wheel with brightness,
+  opacity and a hex field), note colouring, hands split note, glow threshold / strength.
+- **Keyboard**: the setup's `keyboard` entry (see below).
+- **Layers**, back to front: each with on/off, *Above keys* (overlay), move up / down,
+  remove, and one control per `ParamSpec` (slider / toggle / dropdown / colour / file),
+  generated from the layer type, so **a new layer type is editable without UI work**: give
+  its specs good labels. *Add layer...* appends any registered type.
+
+Buttons: **Duplicate** (asks for a name, saves the copy with your changes), **Save** (a
+user setup is saved over its file; a built-in asks for a new name: built-ins never change),
+**Rename** and **Delete** (user setups only; the file follows the name; delete asks first and
+moves the file to the recycle bin), **Revert**. Switching setups drops unsaved changes (the
+editor asks first; F6 doesn't). Saving goes through `SetupLibrary::saveUserSetup()` /
+`renameUserSetup()` / `deleteUserSetup()`, which write the JSON files below.
+
+Live editing calls `Renderer::setSetup()` with the edited copy (at most ~30 times a second);
+layers of the same type are kept, so the GL thread allocates nothing for it. Once editing
+stops the frames are back to 0 allocations.
+
+**Testing without clicks:** `Glitter.exe --editor-script <file>` runs editor commands from
+a text file, a few per second, and logs each with its result (`app/EditorScript.h`):
+`open`, `close`, `wait <s>`, `quit`, `select <name>`, `duplicate <name>`, `save [name]`,
+`rename <name>`, `delete`, `revert`, `add <type>`, `scroll <y>`, `wheel <id>` and
+`set <id> <value>`, where `<id>` is `look.<field>`, `theme.<field>` (`palette0`–`palette3`),
+`keyboard.<param>` / `keyboard.enabled`, `layer<N>.<param>` / `.enabled` / `.overlay`, or
+`<layer type>.<param>` for the first layer of that type. Values: numbers, `on` / `off`,
+choice names, `#RRGGBB(AA)`, paths. Example:
+
+```
+open
+select Midnight
+duplicate My test
+set theme.palette0 #FF3080
+set keyboard.lightKeys off
+set particles.burstsOn off
+set background.image C:\Users\me\Pictures\sky.jpg
+set background.imageOpacity 0.5
+save
+```
 
 ## How a live switch works
 
@@ -68,23 +115,42 @@ isn't a JSON object is logged and skipped. A setup without `name` is named after
   string, or an object: `type`, `enabled` (default true), `overlay` (default false: drawn in
   the scene under the keyboard, with glow; true: drawn sharp above the keyboard), `params`
   (only what differs from the defaults). Unknown types are skipped when applied (logged).
+- **parameter values**: number, `true` / `false`, a choice's name (or its index), a colour,
+  or for *file* parameters a path string (`""` = none). An absolute path is safest.
 
 Layer types so far:
 
 | type | parameters (defaults = the original look) |
 |---|---|
-| `background` | `style` gradient / flat / inverted, `brightness` 0–4 (1), `tint` colour (white) |
+| `background` | `style` gradient / flat / inverted, `brightness` 0–4 (1), `tint` colour (white); V-006: `image` file (PNG / JPG path, none), `imageFit` cover / contain / stretch, `imageOpacity` 0–1 (1) |
 | `trails` | `width` 0.1–3 (1), `brightness` 0–3 (1), `halo` 0–4 (1), `head` (true), `fadeZone` 0–1 (0.4) |
-| `particles` | `bursts` 0–4, `embers` 0–4, `speed` 0.1–3, `spread` 0.1–3, `gravity` -2–3, `size` 0.2–4 (all 1), `flare` (true) |
+| `particles` | `bursts` 0–4, `embers` 0–4, `speed` 0.1–3, `spread` 0.1–3, `gravity` -2–3, `size` 0.2–4 (all 1), `flare` (true); V-006: `burstsOn` (true), `embersOn` (true), `colourSource` note / custom, `customColour` colour |
+| `keyboard` | V-006, see below: `lightKeys` (true), `lightStrength` 0–1.5 (1), `colourSource` note / custom, `customColour`, `glow` (true), `glowStrength` 0–3 (1), `glowHeight` 0.2–4 (1), `keyColours` theme / custom, `whiteKeys`, `blackKeys` |
+
+**The keyboard** is always drawn (sharp, between the scene and the overlay layers), so the
+`keyboard` entry is special: at most one counts, its place in the list doesn't matter,
+its `params` set the keyboard's look and `"enabled": false` hides the keyboard. A setup
+without one gets the defaults, i.e. the original keyboard. Key colours come from the theme
+(`whiteKeyTop`...) unless `keyColours` is `custom`.
+
+**The background picture** is drawn over the colours with `imageOpacity`, multiplied by
+`brightness` and `tint`. It is decoded on a background thread when the path changes
+(pictures over 4096 px are scaled down) and uploaded to the GPU once; a missing or
+unreadable file is logged (`Background: picture ...`) and the colours show instead. Being a
+scene layer, bright parts of the picture glow with bloom on; lower `imageOpacity` or the
+theme's `bloomThreshold` if that is too much.
 
 ## Adding a layer type
 
 1. Add `src/render/MyLayer.h/.cpp` (a `RenderLayer` subclass) and list the .cpp in
    `src/render/sources.cmake`.
 2. Give it `static ParamSpecs getParamSpecs()` and override `applyParams()`: copy values
-   into members there (`p.getNumber ("speed")`, `getColour`, `getToggle`, `getChoice`); it
-   runs on the GL thread between frames and must not allocate. Defaults must be in the
-   specs, not only in the members.
+   into members there (`p.getNumber ("speed")`, `getColour`, `getToggle`, `getChoice`,
+   `getFile`); it runs on the GL thread between frames and must not allocate. Defaults must
+   be in the specs, not only in the members. The labels are what the setup editor shows:
+   write them for the user ("Sparks per strike", not "bursts"). For something that needs
+   loading (a picture), compare the path in `applyParams()` and load on another thread, as
+   `BackgroundLayer` does.
 3. Register it with one line in the .cpp, inside an anonymous namespace:
    ```cpp
    const LayerRegistration registration { LayerType::of<MyLayer> ("myLayer", "My layer") };

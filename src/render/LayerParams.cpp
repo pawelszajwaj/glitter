@@ -51,6 +51,16 @@ ParamSpec ParamSpec::choice (juce::String name, juce::String label, juce::String
     return s;
 }
 
+ParamSpec ParamSpec::file (juce::String name, juce::String label, juce::String filter)
+{
+    ParamSpec s;
+    s.name = std::move (name);
+    s.label = std::move (label);
+    s.type = ParamType::file;
+    s.fileFilter = std::move (filter);
+    return s;
+}
+
 //==============================================================================
 LayerParams LayerParams::resolve (const ParamSpecs& specs, const juce::NamedValueSet& given)
 {
@@ -95,6 +105,12 @@ LayerParams LayerParams::resolve (const ParamSpecs& specs, const juce::NamedValu
 
                     break;
                 }
+
+                case ParamType::file:
+                    if (raw->isString())
+                        v.choiceName = raw->toString().trim();
+
+                    break;
             }
         }
 
@@ -140,6 +156,13 @@ bool LayerParams::getToggle (const char* name, bool fallback) const noexcept
     return v != nullptr ? v->number != 0.0f : fallback;
 }
 
+const juce::String& LayerParams::getFile (const char* name) const noexcept
+{
+    static const juce::String none;
+    const auto* v = find (name, ParamType::file);
+    return v != nullptr ? v->choiceName : none;
+}
+
 int LayerParams::getChoice (const char* name, int fallback) const noexcept
 {
     const auto* v = find (name, ParamType::choice);
@@ -160,6 +183,7 @@ juce::NamedValueSet LayerParams::toNamedValues() const
             case ParamType::colour: out.set (id, json::fromColour (v.colour)); break;
             case ParamType::toggle: out.set (id, v.number != 0.0f); break;
             case ParamType::choice: out.set (id, v.choiceName); break;
+            case ParamType::file:   out.set (id, v.choiceName); break;
         }
     }
 
