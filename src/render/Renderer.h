@@ -6,6 +6,7 @@
 #include "KeyboardLayout.h"
 #include "QuadBatch.h"
 #include "RenderLayer.h"
+#include "RenderSettings.h"
 
 #include <atomic>
 #include <vector>
@@ -24,9 +25,15 @@ namespace glitter::render
     draw the layers back to front. The default stack is just KeyboardLayer; note trails,
     particles, etc. (B-001+) are added as further RenderLayers in the constructor.
 
+    Frame pacing: JUCE's GL thread renders continuously; the swap interval decides the rate.
+    VSync on (default) follows the monitor's refresh rate, VSync off is uncapped. Layers get
+    the real time since the previous frame (FrameContext::deltaTime), never a frame count.
+
     attachTo()/detach() on the message thread. Detach before the queue is destroyed.
+    Debug builds: F8 toggles VSync (only while Glitter is the foreground app).
 */
-class Renderer final : private juce::OpenGLRenderer
+class Renderer final : private juce::OpenGLRenderer,
+                       private juce::Timer
 {
 public:
     explicit Renderer (NoteEventQueue& queue);
@@ -34,6 +41,12 @@ public:
 
     void attachTo (juce::Component& target);
     void detach();
+
+    /** Applies new settings from the next frame on. Any thread (normally the message thread). */
+    void setSettings (const RenderSettings& newSettings);
+
+    /** The settings last passed to setSettings(). Any thread. */
+    RenderSettings getSettings() const;
 
     /** Frames per second, measured over the last half second. Any thread. */
     float getFramesPerSecond() const noexcept { return framesPerSecond.load (std::memory_order_relaxed); }
@@ -43,13 +56,23 @@ private:
     void renderOpenGL() override;
     void openGLContextClosing() override;
 
+    void timerCallback() override;
+
+    void applyPendingSettings();
     void updateLayout (float width, float height, float scale);
     void updateFrameRate (double now);
 
     juce::OpenGLContext context;
     NoteEventQueue& queue;
 
+    // Settings handed over from other threads; the GL thread copies them when changed.
+    mutable juce::SpinLock settingsLock;
+    RenderSettings pendingSettings;
+    std::atomic<bool> settingsChanged { true };
+
     // GL thread only:
+    RenderSettings settings;
+    int swapInterval = -1;    // what the context was last set to; -1 = not yet
     KeyboardState keyboard;
     KeyboardLayout layout;
     QuadBatch quads;
@@ -60,6 +83,8 @@ private:
     int fpsFrameCount = 0;
 
     std::atomic<float> framesPerSecond { 0.0f };
+
+    bool debugToggleKeyWasDown = false;   // message thread, Debug only
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Renderer)
 };

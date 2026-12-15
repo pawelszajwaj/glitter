@@ -33,17 +33,57 @@ Renderer::~Renderer()
 void Renderer::attachTo (juce::Component& target)
 {
     context.attachTo (target);
+
+   #if JUCE_DEBUG
+    startTimer (50);   // polls the debug hotkey
+   #endif
 }
 
 void Renderer::detach()
 {
+    stopTimer();
     context.detach();
+}
+
+void Renderer::setSettings (const RenderSettings& newSettings)
+{
+    {
+        const juce::SpinLock::ScopedLockType lock (settingsLock);
+        pendingSettings = newSettings;
+    }
+
+    settingsChanged.store (true, std::memory_order_release);
+}
+
+RenderSettings Renderer::getSettings() const
+{
+    const juce::SpinLock::ScopedLockType lock (settingsLock);
+    return pendingSettings;
+}
+
+void Renderer::timerCallback()
+{
+    // Debug-only hotkey: F8 toggles VSync. Polled so it works whatever has keyboard focus;
+    // ignored while another app is in front.
+    const bool down = juce::Process::isForegroundProcess()
+                      && juce::KeyPress::isKeyCurrentlyDown (juce::KeyPress::F8Key);
+
+    if (down && ! debugToggleKeyWasDown)
+    {
+        auto s = getSettings();
+        s.vsync = ! s.vsync;
+        setSettings (s);
+        juce::Logger::writeToLog (juce::String ("Renderer: VSync ") + (s.vsync ? "on" : "off") + " (F8)");
+    }
+
+    debugToggleKeyWasDown = down;
 }
 
 //==============================================================================
 void Renderer::newOpenGLContextCreated()
 {
-    context.setSwapInterval (1); // vsync
+    swapInterval = -1;           // re-apply VSync to the new context
+    settingsChanged.store (true);
 
     quads.create (context);
 
@@ -68,6 +108,7 @@ void Renderer::renderOpenGL()
     const auto deltaTime = juce::jlimit (0.0, 0.25, now - lastFrameTime);
     lastFrameTime = now;
 
+    applyPendingSettings();
     keyboard.drain (queue);
 
     // JUCE sets the viewport to the target's size in physical pixels before this call.
@@ -96,6 +137,30 @@ void Renderer::renderOpenGL()
     }
 
     updateFrameRate (now);
+}
+
+void Renderer::applyPendingSettings()
+{
+    if (settingsChanged.exchange (false, std::memory_order_acquire))
+    {
+        const juce::SpinLock::ScopedLockType lock (settingsLock);
+        settings = pendingSettings;
+    }
+
+    // 1 = wait for one vertical blank per frame: the frame rate follows the monitor's
+    // refresh rate, whatever it is. 0 = present immediately, uncapped.
+    const int wanted = settings.vsync ? 1 : 0;
+
+    if (wanted != swapInterval)
+    {
+        const bool ok = context.setSwapInterval (wanted);
+        swapInterval = wanted;
+        juce::ignoreUnused (ok);
+       #if JUCE_DEBUG
+        juce::Logger::writeToLog ("Renderer: swap interval " + juce::String (wanted) + (ok ? "" : " (refused by driver)")
+                                  + ", now " + juce::String (context.getSwapInterval()));
+       #endif
+    }
 }
 
 void Renderer::updateLayout (float width, float height, float scale)
