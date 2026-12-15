@@ -12,7 +12,8 @@ public:
         beginTest ("held then released");
         {
             KeyboardState kb;
-            NoteTrailTracker tr;
+            auto trOwner = std::make_unique<NoteTrailTracker>();  // ~100 KB: keep it off the stack
+            auto& tr = *trOwner;
 
             kb.apply (NoteEvent::noteOn (60, 0.8f, 1.0));
             tr.update (kb, 21, 108);
@@ -35,7 +36,8 @@ public:
         beginTest ("pedal keeps the trail sounding after release");
         {
             KeyboardState kb;
-            NoteTrailTracker tr;
+            auto trOwner = std::make_unique<NoteTrailTracker>();  // ~100 KB: keep it off the stack
+            auto& tr = *trOwner;
 
             kb.apply (NoteEvent::sustain (true, 0.5));
             kb.apply (NoteEvent::noteOn (40, 0.5f, 1.0));
@@ -53,7 +55,8 @@ public:
         beginTest ("two strikes within one frame make two trails");
         {
             KeyboardState kb;
-            NoteTrailTracker tr;
+            auto trOwner = std::make_unique<NoteTrailTracker>();  // ~100 KB: keep it off the stack
+            auto& tr = *trOwner;
 
             kb.apply (NoteEvent::noteOn (70, 0.5f, 1.0));
             tr.update (kb, 21, 108);
@@ -72,7 +75,8 @@ public:
         beginTest ("re-strike while pedal-sustained ends the old trail");
         {
             KeyboardState kb;
-            NoteTrailTracker tr;
+            auto trOwner = std::make_unique<NoteTrailTracker>();  // ~100 KB: keep it off the stack
+            auto& tr = *trOwner;
 
             kb.apply (NoteEvent::sustain (true, 0.0));
             kb.apply (NoteEvent::noteOn (50, 0.5f, 1.0));
@@ -91,7 +95,8 @@ public:
         beginTest ("out-of-range notes ignored; removal; capacity");
         {
             KeyboardState kb;
-            NoteTrailTracker tr;
+            auto trOwner = std::make_unique<NoteTrailTracker>();  // ~100 KB: keep it off the stack
+            auto& tr = *trOwner;
 
             kb.apply (NoteEvent::noteOn (10, 0.5f, 1.0));
             tr.update (kb, 21, 108);

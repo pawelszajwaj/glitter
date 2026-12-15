@@ -137,19 +137,24 @@ void NoteTrailLayer::addFaded (QuadBatch& quads, const Geometry& g, juce::Rectan
                                Rgba tl, Rgba tr, Rgba bl, Rgba br)
 {
     // Fade out towards the top of the view. The fade is linear above fadeStart and flat
-    // below it, so split a quad that crosses fadeStart to keep the vertex blend exact.
-    const auto y1 = r.getY(), y2 = r.getBottom();
+    // below it, so a quad that crosses fadeStart is split there to keep the blend exact.
+    const auto x = r.getX(), w = r.getWidth(), y1 = r.getY(), y2 = r.getBottom();
+
+    const auto add = [&] (float top, float bottom, Rgba l1, Rgba r1, Rgba l2, Rgba r2)
+    {
+        const auto a1 = alphaAt (top, g.fadeStart), a2 = alphaAt (bottom, g.fadeStart);
+        quads.addQuad ({ x, top, w, bottom - top }, scaled (l1, a1), scaled (r1, a1), scaled (l2, a2), scaled (r2, a2));
+    };
 
     if (y1 < g.fadeStart && y2 > g.fadeStart)
     {
         const auto t = (g.fadeStart - y1) / (y2 - y1);
         const auto ml = tl.interpolatedWith (bl, t), mr = tr.interpolatedWith (br, t);
-        addFaded (quads, g, r.withBottom (g.fadeStart), tl, tr, ml, mr);
-        addFaded (quads, g, r.withTop (g.fadeStart), ml, mr, bl, br);
+        add (y1, g.fadeStart, tl, tr, ml, mr);
+        add (g.fadeStart, y2, ml, mr, bl, br);
         return;
     }
 
-    const auto a1 = alphaAt (y1, g.fadeStart), a2 = alphaAt (y2, g.fadeStart);
-    quads.addQuad (r, scaled (tl, a1), scaled (tr, a1), scaled (bl, a2), scaled (br, a2));
+    add (y1, y2, tl, tr, bl, br);
 }
 } // namespace glitter::render
