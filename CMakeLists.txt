@@ -35,7 +35,11 @@ juce_add_gui_app(Glitter
 target_sources(Glitter PRIVATE
     ${GLITTER_CORE_SOURCES}
     src/Main.cpp
-    src/app/MainComponent.cpp)
+    src/app/MainComponent.cpp
+    src/render/KeyboardLayer.cpp
+    src/render/KeyboardLayout.cpp
+    src/render/QuadBatch.cpp
+    src/render/Renderer.cpp)
 
 target_include_directories(Glitter PRIVATE src)
 

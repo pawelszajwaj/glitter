@@ -6,31 +6,35 @@ namespace glitter
 {
 MainComponent::MainComponent (const AppOptions& options)
 {
+    setOpaque (true);
     setSize (1280, 720);
+
+    renderer.attachTo (*this);
 
     if (options.demo)
     {
         noteSource = std::make_unique<DemoNoteSource>();
         noteSource->start (noteQueue);
     }
+
+   #if JUCE_DEBUG
+    startTimer (500); // FPS readout in the window title (Debug only; C-003 adds a real one)
+   #endif
 }
 
 MainComponent::~MainComponent()
 {
+    stopTimer();
+
     if (noteSource != nullptr)
         noteSource->stop();
+
+    renderer.detach();
 }
 
-void MainComponent::paint (juce::Graphics& g)
+void MainComponent::timerCallback()
 {
-    g.fillAll (juce::Colour (0xff0b0d12));
-
-    g.setColour (juce::Colours::white.withAlpha (0.6f));
-    g.setFont (juce::FontOptions (28.0f));
-    g.drawText ("Glitter", getLocalBounds(), juce::Justification::centred);
-}
-
-void MainComponent::resized()
-{
+    if (auto* window = findParentComponentOfClass<juce::DocumentWindow>())
+        window->setName ("Glitter  [" + juce::String (renderer.getFramesPerSecond(), 1) + " fps]");
 }
 } // namespace glitter
