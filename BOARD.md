@@ -110,6 +110,43 @@
 
 ---
 
+## Phase 3 — Visual setups ("go crazy with visualization")
+
+Starts after Phase 1 lanes A/B/C are merged. A **setup** is a named, saveable preset that
+picks which layers are on (trails, particles, glow, backgrounds, weather…), their parameters
+and the colours. The user wants many built-in setups *and* full customization.
+
+| ID | Task | Status | Owner | Needs |
+|---|---|---|---|---|
+| V-001 | Setup system: preset format, load/save, switch live | todo | — | Phase 1 merged |
+| V-002 | Colour setups | todo | — | V-001 |
+| V-003 | Element setups | todo | — | V-001 |
+| V-004 | Weather setups | todo | — | V-001 |
+| V-005 | Special setups (mosaic, …) | todo | — | V-001 |
+| V-006 | Customization UI (edit, duplicate, save your own) | todo | — | V-001, C-002 |
+
+- **V-001** — `render::Setup`: layer list + per-layer parameters + `Theme`, stored as JSON
+  (built-ins compiled in, user setups in `%APPDATA%\Glitter\setups\`). Switch setups while
+  playing without a hitch; a hotkey to cycle. *Done when:* two setups switch live at full FPS
+  and a user JSON file loads.
+- **V-002** — several colour-only setups on the same layers (e.g. classic, neon, warm,
+  monochrome, rainbow across the keyboard, velocity → colour).
+- **V-003** — elements (proposed: fire, water, earth, air/wind, maybe ice and lightning):
+  each with its own particle behaviour, trail shape and background.
+- **V-004** — weather (proposed: rain, snow, thunderstorm, fog, sunny/sunrise): ambient
+  background layer, plus notes interacting with it (e.g. keys as lightning strikes, snow
+  settling on keys).
+- **V-005** — special/custom looks, starting with **mosaic** (tile-based notes/background);
+  more ideas collected here as the user brings them.
+- **V-006** — settings-window page to pick a setup, tweak its parameters live, save as a
+  new user setup.
+- Parallel split once V-001 is done: one worker per family (colour, elements, weather,
+  special); each adds layers in its own files under `src/render/` and registers its setups.
+- Rules: original looks only (nothing copied from Embers/Synthesia), no per-frame allocation,
+  stay above the monitor's refresh rate at 1080p.
+
+---
+
 ## Requests to the coordinator
 
 Changes needed in `src/core` or another lane's folder go here (coordinator adds them on
@@ -120,3 +157,6 @@ behalf of the worker).
 ## Open questions
 
 - Piano model and how it connects (USB / 5-pin + interface)? Needed for C-001 testing.
+- **Parked idea from the user:** something about opening the app full screen — the user
+  started describing it, then said to skip it for now and come back later. Ask when Phase 3
+  is underway.

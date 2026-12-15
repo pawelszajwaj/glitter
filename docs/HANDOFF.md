@@ -56,6 +56,11 @@ starts a fresh coordinator session that begins by reading this file.
     or the branch log for FPS numbers. Debug-only env vars for testing: `GLITTER_VSYNC=0`,
     `GLITTER_THEME=<name>`. Check that `Renderer::setKeyRange` (Lane C's request) exists;
     if not, it's a follow-up.
+  - **After the merges: Phase 3 "Visual setups"** (see `BOARD.md`, V-001–V-006). The user
+    wants to "go crazy with visualization": setups by colour first, then elements, weather,
+    and special ones like mosaic, all customizable. Do V-001 (setup system) first as one
+    worker, then run families in parallel. The element/weather lists in the board are
+    proposals; confirm with the user. A parked fullscreen idea is under Open questions.
   - All three lanes are finished; nothing is running. Next: review B, C, A in that order,
     ask the user before each merge, then wire A's settings component and B's settings/themes
     into C's settings window.
