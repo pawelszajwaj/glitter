@@ -2,6 +2,8 @@
 
 #include "JsonValues.h"
 
+#include <cmath>
+
 namespace glitter::render
 {
 namespace
@@ -16,10 +18,55 @@ void setStandardKeys (Theme& t)
     t.keyBed         = { 0.02f, 0.02f, 0.03f, 1.0f };
     t.rail           = { 0.10f, 0.10f, 0.13f, 1.0f };
 }
+
+
+// Blend through the 4 palette stops, t = 0 (palette[0]) to 1 (palette[3]).
+Rgba paletteAt (const std::array<Rgba, 4>& palette, float t) noexcept
+{
+    const auto pos = juce::jlimit (0.0f, 1.0f, t) * 3.0f;
+    const auto segment = juce::jmin (2, (int) pos);
+    return palette[static_cast<size_t> (segment)].interpolatedWith (palette[static_cast<size_t> (segment + 1)],
+                                                                    pos - (float) segment);
+}
 } // namespace
+
+Rgba Theme::fromHsv (float hue, float saturation, float value) noexcept
+{
+    hue -= std::floor (hue);
+    saturation = juce::jlimit (0.0f, 1.0f, saturation);
+    value = juce::jlimit (0.0f, 1.0f, value);
+
+    const auto h = hue * 6.0f;
+    const auto sector = juce::jmin (5, (int) h);
+    const auto f = h - (float) sector;
+    const auto p = value * (1.0f - saturation);
+    const auto q = value * (1.0f - saturation * f);
+    const auto u = value * (1.0f - saturation * (1.0f - f));
+
+    switch (sector)
+    {
+        case 0:  return { value, u, p, 1.0f };
+        case 1:  return { q, value, p, 1.0f };
+        case 2:  return { p, value, u, 1.0f };
+        case 3:  return { p, q, value, 1.0f };
+        case 4:  return { u, p, value, 1.0f };
+        default: return { value, p, q, 1.0f };
+    }
+}
 
 Rgba Theme::getNoteColour (int note, int lowestNote, int highestNote) const noexcept
 {
+    return getNoteColour (note, lowestNote, highestNote, typicalVelocity);
+}
+
+Rgba Theme::getNoteColour (int note, int lowestNote, int highestNote, float velocity) const noexcept
+{
+    const auto across = [&]
+    {
+        const auto span = juce::jmax (1, highestNote - lowestNote);
+        return juce::jlimit (0.0f, 1.0f, (float) (note - lowestNote) / (float) span);
+    };
+
     switch (colouring)
     {
         case NoteColouring::single:
@@ -28,16 +75,19 @@ Rgba Theme::getNoteColour (int note, int lowestNote, int highestNote) const noex
         case NoteColouring::hands:
             return note < splitNote ? leftHand : rightHand;
 
+        case NoteColouring::rainbow:
+            return fromHsv (hueStart + hueSpan * across(), hueSaturation, hueBrightness);
+
+        case NoteColouring::velocity:
+            return paletteAt (palette, velocity);
+
+        case NoteColouring::pitchClass:
+            return fromHsv (hueStart + (float) (((note % 12) + 12) % 12) / 12.0f, hueSaturation, hueBrightness);
+
         case NoteColouring::gradient:
         default:
-            break;
+            return paletteAt (palette, across());
     }
-
-    const auto span = juce::jmax (1, highestNote - lowestNote);
-    const auto pos = juce::jlimit (0.0f, 1.0f, (float) (note - lowestNote) / (float) span) * 3.0f;
-    const auto segment = juce::jmin (2, (int) pos);
-    return palette[static_cast<size_t> (segment)].interpolatedWith (palette[static_cast<size_t> (segment + 1)],
-                                                                    pos - (float) segment);
 }
 
 Theme Theme::midnight()
@@ -162,17 +212,30 @@ void forEachColour (ThemeType& t, Fn&& fn)
     fn ("hot", t.hot);
 }
 
-const char* colouringName (Theme::NoteColouring c)
+} // namespace
+
+const char* Theme::getColouringName (NoteColouring c) noexcept
 {
     switch (c)
     {
-        case Theme::NoteColouring::single: return "single";
-        case Theme::NoteColouring::hands:  return "hands";
-        case Theme::NoteColouring::gradient:
-        default:                           return "gradient";
+        case NoteColouring::single:     return "single";
+        case NoteColouring::hands:      return "hands";
+        case NoteColouring::rainbow:    return "rainbow";
+        case NoteColouring::velocity:   return "velocity";
+        case NoteColouring::pitchClass: return "pitchClass";
+        case NoteColouring::gradient:
+        default:                        return "gradient";
     }
 }
-} // namespace
+
+Theme::NoteColouring Theme::colouringFromName (const juce::String& name, NoteColouring fallback)
+{
+    for (auto c : allColourings)
+        if (name.trim().equalsIgnoreCase (getColouringName (c)))
+            return c;
+
+    return fallback;
+}
 
 juce::var Theme::toVar() const
 {
@@ -181,7 +244,7 @@ juce::var Theme::toVar() const
 
     obj->setProperty ("name", name);
     forEachColour (*this, [obj] (const char* key, const Rgba& c) { obj->setProperty (key, json::fromColour (c)); });
-    obj->setProperty ("colouring", colouringName (colouring));
+    obj->setProperty ("colouring", getColouringName (colouring));
 
     juce::Array<juce::var> pal;
     for (const auto& c : palette)
@@ -189,6 +252,10 @@ juce::var Theme::toVar() const
 
     obj->setProperty ("palette", pal);
     obj->setProperty ("splitNote", splitNote);
+    obj->setProperty ("hueStart", json::fromFloat (hueStart));
+    obj->setProperty ("hueSpan", json::fromFloat (hueSpan));
+    obj->setProperty ("hueSaturation", json::fromFloat (hueSaturation));
+    obj->setProperty ("hueBrightness", json::fromFloat (hueBrightness));
     obj->setProperty ("bloomThreshold", json::fromFloat (bloomThreshold));
     obj->setProperty ("bloomIntensity", json::fromFloat (bloomIntensity));
     return result;
@@ -212,16 +279,17 @@ Theme Theme::fromVar (const juce::var& v)
 
     forEachColour (t, [&props] (const char* key, Rgba& c) { json::toColour (props[key], c); });
 
-    const auto colouring = props["colouring"].toString();
-    for (auto c : { NoteColouring::single, NoteColouring::gradient, NoteColouring::hands })
-        if (colouring.equalsIgnoreCase (colouringName (c)))
-            t.colouring = c;
+    t.colouring = colouringFromName (props["colouring"].toString(), t.colouring);
 
     if (const auto* pal = props["palette"].getArray())
         for (int i = 0; i < juce::jmin (pal->size(), (int) t.palette.size()); ++i)
             json::toColour (pal->getReference (i), t.palette[static_cast<size_t> (i)]);
 
     t.splitNote = juce::roundToInt (json::toFloat (props["splitNote"], (float) t.splitNote, 0.0f, 127.0f));
+    t.hueStart = json::toFloat (props["hueStart"], t.hueStart, -1.0f, 1.0f);
+    t.hueSpan = json::toFloat (props["hueSpan"], t.hueSpan, -1.0f, 1.0f);
+    t.hueSaturation = json::toFloat (props["hueSaturation"], t.hueSaturation, 0.0f, 1.0f);
+    t.hueBrightness = json::toFloat (props["hueBrightness"], t.hueBrightness, 0.0f, 1.0f);
     t.bloomThreshold = json::toFloat (props["bloomThreshold"], t.bloomThreshold, 0.0f, 1.0f);
     t.bloomIntensity = json::toFloat (props["bloomIntensity"], t.bloomIntensity, 0.0f, 4.0f);
     return t;
