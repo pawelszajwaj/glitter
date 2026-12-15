@@ -34,5 +34,6 @@ set(GLITTER_RENDER_TEST_SOURCES
     src/render/Theme.cpp
     tests/NoteTrailTrackerTests.cpp
     tests/ParticleSystemTests.cpp
+    tests/SetupEditingTests.cpp   # V-006
     tests/SetupTests.cpp
     tests/ThemeTests.cpp)

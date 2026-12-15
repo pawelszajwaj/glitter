@@ -1,6 +1,7 @@
 #include "KeyboardLayer.h"
 
 #include "KeyboardLayout.h"
+#include "LayerRegistry.h"
 #include "core/KeyboardState.h"
 
 namespace glitter::render
@@ -10,7 +11,43 @@ namespace
 constexpr double releaseFadeSeconds = 0.18;
 constexpr float sustainedLevel = 0.6f;    // PedalDisplay::lines: pedal-held keys glow dimmer
 constexpr float glowHeightLogical = 46.0f;
+
+const LayerRegistration registration { LayerType::of<KeyboardLayer> (KeyboardLayer::typeId, "Keyboard") };
+
+Rgba darker (Rgba c, float amount) noexcept
+{
+    return { c.r * amount, c.g * amount, c.b * amount, c.a };
+}
 } // namespace
+
+ParamSpecs KeyboardLayer::getParamSpecs()
+{
+    const KeyboardLayer d;   // defaults live in the members
+    return { ParamSpec::toggle ("lightKeys", "Keys light up when pressed", d.lightKeys),
+             ParamSpec::number ("lightStrength", "Key light strength", d.lightStrength, 0.0f, 1.5f),
+             ParamSpec::choice ("colourSource", "Light colour", { "note", "custom" }, d.colourSource),
+             ParamSpec::colour ("customColour", "Custom light colour", d.lightColour),
+             ParamSpec::toggle ("glow", "Glow above lit keys", d.glow),
+             ParamSpec::number ("glowStrength", "Glow strength", d.glowStrength, 0.0f, 3.0f),
+             ParamSpec::number ("glowHeight", "Glow height", d.glowHeight, 0.2f, 4.0f),
+             ParamSpec::choice ("keyColours", "Key colours", { "theme", "custom" }, d.keyColours),
+             ParamSpec::colour ("whiteKeys", "White keys (custom)", d.whiteKeys),
+             ParamSpec::colour ("blackKeys", "Black keys (custom)", d.blackKeys) };
+}
+
+void KeyboardLayer::applyParams (const LayerParams& p)
+{
+    lightKeys = p.getToggle ("lightKeys", true);
+    lightStrength = p.getNumber ("lightStrength", 1.0f);
+    colourSource = p.getChoice ("colourSource", noteColour);
+    lightColour = p.getColour ("customColour", lightColour);
+    glow = p.getToggle ("glow", true);
+    glowStrength = p.getNumber ("glowStrength", 1.0f);
+    glowHeight = p.getNumber ("glowHeight", 1.0f);
+    keyColours = p.getChoice ("keyColours", themeKeys);
+    whiteKeys = p.getColour ("whiteKeys", whiteKeys);
+    blackKeys = p.getColour ("blackKeys", blackKeys);
+}
 
 KeyboardLayer::Light KeyboardLayer::getLight (int note, const FrameContext& frame) const noexcept
 {
@@ -21,7 +58,7 @@ KeyboardLayer::Light KeyboardLayer::getLight (int note, const FrameContext& fram
 
     const float strength = 0.35f + 0.65f * key.velocity;
 
-    const auto& noteColour = frame.noteColours[static_cast<size_t> (note)];
+    const auto& noteColour = colourSource == customColour ? lightColour : frame.noteColours[static_cast<size_t> (note)];
 
     using PedalDisplay = RenderSettings::PedalDisplay;
     const auto pedal = frame.settings.pedal;
@@ -58,14 +95,19 @@ void KeyboardLayer::render (const FrameContext& frame)
         return;
 
     const float px = juce::jmax (1.0f, std::round (frame.scale));
-    const float glowHeight = glowHeightLogical * frame.scale;
+    const float glowPixels = glowHeightLogical * frame.scale * glowHeight;
     const int lo = layout.getLowestNote(), hi = layout.getHighestNote();
     const auto& theme = frame.settings.theme;
+
+    const bool custom = keyColours == customKeys;
+    const auto whiteTop = custom ? whiteKeys : theme.whiteKeyTop, whiteBottom = custom ? darker (whiteKeys, 0.86f) : theme.whiteKeyBottom;
+    const auto blackTop = custom ? blackKeys : theme.blackKeyTop, blackBottom = custom ? darker (blackKeys, 0.7f) : theme.blackKeyBottom;
+    const float keyLight = lightKeys ? lightStrength : 0.0f;
 
     quads.addRect (area, theme.keyBed);
 
     // Glow above lit keys.
-    for (int n = lo; n <= hi; ++n)
+    for (int n = lo; glow && glowStrength > 0.0f && n <= hi; ++n)
     {
         const auto light = getLight (n, frame);
 
@@ -73,9 +115,10 @@ void KeyboardLayer::render (const FrameContext& frame)
             continue;
 
         const auto key = layout.getKeyBounds (n);
-        const auto glow = juce::Rectangle<float> (key.getX(), area.getY() - glowHeight * light.amount,
-                                                  key.getWidth(), glowHeight * light.amount);
-        quads.addVerticalGradient (glow, light.colour.withAlpha (0.0f), light.colour.withAlpha (0.5f * light.amount));
+        const auto glowArea = juce::Rectangle<float> (key.getX(), area.getY() - glowPixels * light.amount,
+                                                      key.getWidth(), glowPixels * light.amount);
+        quads.addVerticalGradient (glowArea, light.colour.withAlpha (0.0f),
+                                   light.colour.withAlpha (juce::jmin (1.0f, 0.5f * light.amount * glowStrength)));
     }
 
     // White keys.
@@ -85,14 +128,15 @@ void KeyboardLayer::render (const FrameContext& frame)
             continue;
 
         const auto key = layout.getKeyBounds (n).withTrimmedRight (px);
-        const auto light = getLight (n, frame);
+        const auto light = keyLight > 0.0f ? getLight (n, frame) : Light {};
+        const float amount = juce::jmin (1.0f, light.amount * keyLight);
 
-        auto top = theme.whiteKeyTop, bottom = theme.whiteKeyBottom;
+        auto top = whiteTop, bottom = whiteBottom;
 
-        if (light.amount > 0.0f)
+        if (amount > 0.0f)
         {
-            top = top.interpolatedWith (light.colour, light.amount);
-            bottom = bottom.interpolatedWith (light.colour, light.amount * 0.75f);
+            top = top.interpolatedWith (light.colour, amount);
+            bottom = bottom.interpolatedWith (light.colour, amount * 0.75f);
         }
 
         quads.addVerticalGradient (key, top, bottom);
@@ -105,14 +149,15 @@ void KeyboardLayer::render (const FrameContext& frame)
             continue;
 
         const auto key = layout.getKeyBounds (n);
-        const auto light = getLight (n, frame);
+        const auto light = keyLight > 0.0f ? getLight (n, frame) : Light {};
+        const float amount = juce::jmin (1.0f, light.amount * keyLight);
 
-        auto top = theme.blackKeyTop, bottom = theme.blackKeyBottom;
+        auto top = blackTop, bottom = blackBottom;
 
-        if (light.amount > 0.0f)
+        if (amount > 0.0f)
         {
-            top = top.interpolatedWith (light.colour, light.amount * 0.8f);
-            bottom = bottom.interpolatedWith (light.colour, light.amount);
+            top = top.interpolatedWith (light.colour, amount * 0.8f);
+            bottom = bottom.interpolatedWith (light.colour, amount);
         }
 
         quads.addVerticalGradient (key, top, bottom);

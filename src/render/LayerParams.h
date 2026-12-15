@@ -9,13 +9,15 @@
 namespace glitter::render
 {
 /** What kind of value a layer parameter holds. In JSON: number, colour ([r,g,b,a] or
-    "#RRGGBB(AA)"), toggle (true/false) and choice (one of a list of names). */
+    "#RRGGBB(AA)"), toggle (true/false), choice (one of a list of names) and file (a path
+    string, e.g. a background picture; empty = none). */
 enum class ParamType
 {
     number,
     colour,
     toggle,
-    choice
+    choice,
+    file      // V-006
 };
 
 /** Declares one parameter of a layer type (V-001): its JSON key, type, default and range.
@@ -32,11 +34,13 @@ struct ParamSpec
     float maxValue = 1.0f;                // number only
     Rgba defaultColour;                   // colour only
     juce::StringArray choices;            // choice only, e.g. { "gradient", "flat" }
+    juce::String fileFilter;              // file only: wildcards for the file picker, e.g. "*.png;*.jpg"
 
     static ParamSpec number (juce::String name, juce::String label, float defaultValue, float minValue, float maxValue);
     static ParamSpec colour (juce::String name, juce::String label, Rgba defaultValue);
     static ParamSpec toggle (juce::String name, juce::String label, bool defaultValue);
     static ParamSpec choice (juce::String name, juce::String label, juce::StringArray choices, int defaultIndex);
+    static ParamSpec file (juce::String name, juce::String label, juce::String fileFilter);   // V-006; default: empty
 };
 
 using ParamSpecs = std::vector<ParamSpec>;
@@ -64,6 +68,10 @@ public:
     bool getToggle (const char* name, bool fallback = false) const noexcept;
     int getChoice (const char* name, int fallback = 0) const noexcept;
 
+    /** A file parameter's path (empty = none). Returns a reference: copying the String
+        into a member only bumps a reference count, so this is fine in applyParams(). */
+    const juce::String& getFile (const char* name) const noexcept;   // V-006
+
     /** name -> JSON value; choices are written as their names. */
     juce::NamedValueSet toNamedValues() const;
 
@@ -76,7 +84,7 @@ private:
         ParamType type = ParamType::number;
         float number = 0.0f;   // number, toggle (0 / 1), choice index
         Rgba colour;
-        juce::String choiceName;
+        juce::String choiceName;   // choice: the chosen name; file: the path
     };
 
     std::vector<Value> values;

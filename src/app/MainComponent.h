@@ -18,13 +18,17 @@ namespace glitter
 {
 namespace midi { class MidiInputSource; }
 class SettingsWindow;
+class SetupEditorWindow;      // V-006
+class SetupEditorComponent;   // V-006
+class EditorScript;           // V-006
 
 // Root component of the main window: owns the note queue, the active note source and the
 // OpenGL renderer that draws into this component, plus the app shell around it
 // (fullscreen, FPS overlay, settings button, hotkeys).
 //
 // Hotkeys: F11 fullscreen on/off, Esc leaves fullscreen, F3 FPS on/off, Ctrl+, settings,
-// F6 / Shift+F6 next / previous visual setup, F5 reload setups from disk (V-001).
+// F6 / Shift+F6 next / previous visual setup, F5 reload setups from disk (V-001),
+// Ctrl+E edit the visual setup (V-006).
 // Right-click (or the gear) opens a menu with the same options. Every setting is saved in
 // AppSettings and restored at the next launch.
 class MainComponent final : public juce::Component,
@@ -71,6 +75,18 @@ public:
     void cycleSetup (int steps);   // V-001: +1 next, -1 previous; saved
     void reloadSetups();           // V-001: re-reads the setups folder, re-applies the current one
 
+    // V-006: the setup editor.
+    void openSetupEditor();
+    void closeSetupEditor();
+    SetupEditorComponent* getSetupEditor() noexcept;   // nullptr while closed
+    /** Shows an edited setup live; saves nothing. */
+    void previewSetup (const render::Setup& setup)  { renderer.setSetup (setup); }
+    /** Writes a user setup (render::SetupLibrary::saveUserSetup), then shows it and saves the choice. */
+    juce::Result saveUserSetup (const render::Setup& setup);
+    juce::Result renameUserSetup (const juce::String& oldName, const juce::String& newName);
+    /** Deletes a user setup; the setup before it in the list is shown instead. */
+    juce::Result deleteUserSetup (const juce::String& name);
+
     /** How sustain-pedal-held notes are drawn; `remember` saves it as the choice. */
     void setPedalDisplay (render::RenderSettings::PedalDisplay, bool remember);
     render::RenderSettings::PedalDisplay getPedalDisplay() const { return renderer.getSettings().pedal; }
@@ -112,6 +128,9 @@ private:
     bool settingsPending = false;              // --settings: open once on screen
 
     std::unique_ptr<SettingsWindow> settingsWindow;
+    std::unique_ptr<SetupEditorWindow> setupEditorWindow;   // V-006
+    std::unique_ptr<EditorScript> editorScript;             // V-006: --editor-script
+    bool setupEditorPending = false;                        // V-006: --edit-setup
 
     OverlayComponent fpsOverlay { OverlayComponent::Kind::text };
     OverlayComponent gearOverlay { OverlayComponent::Kind::gearButton };
