@@ -15,9 +15,9 @@
 |---|---|---|---|---|
 | G-001 | Repo, docs, board, agent rules | done | coordinator | — |
 | G-002 | CMake + JUCE skeleton app | done | coordinator | Visual Studio 2026 installed |
-| G-003 | Core types & interfaces (`src/core`) | todo | — | G-002 |
-| G-004 | Demo note source | todo | — | G-003 |
-| G-005 | Minimal OpenGL render loop + keyboard | todo | — | G-004 |
+| G-003 | Core types & interfaces (`src/core`) | done | phase0-worker | G-002 |
+| G-004 | Demo note source | done | phase0-worker | G-003 |
+| G-005 | Minimal OpenGL render loop + keyboard | done | phase0-worker | G-004 |
 
 - **G-002** — `CMakeLists.txt` + `CMakePresets.json` (Windows/VS 2026 preset, Linux preset),
   JUCE from `GLITTER_JUCE_DIR`, ASIO enabled on Windows, `juce_opengl` linked.

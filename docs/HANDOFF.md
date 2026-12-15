@@ -12,7 +12,23 @@ starts a fresh coordinator session that begins by reading this file.
 
 - **G-002 done**: `cmake --preset windows` + `cmake --build --preset windows-debug` builds
   `build/windows/Glitter_artefacts/Debug/Glitter.exe`, which opens a dark "Glitter" window.
-  No warnings. Next: **G-003** (core types).
+  No warnings.
+- **Phase 0 done** (G-003–G-005 merged from worker branch `g-003-005-phase0`, reviewed by
+  the coordinator: builds clean, `GlitterTests` passes, `Glitter.exe --demo` shows the
+  88-key keyboard lighting up at 59.9 fps). **Next: Phase 1 lanes A/B/C**, up to 3 workers.
+- Things lane workers should know (all documented in the headers):
+  - All timestamps use `getEventClockSeconds()` (`src/core/NoteEvent.h`), the same clock as
+    JUCE MIDI input timestamps, so Lane C can copy them straight across.
+  - `KeyboardState::Key` has `pressTime`, `releaseTime`, `endTime`, `pressCount`;
+    `pressCount` detects new strikes even twice within a frame (useful for B-001/B-002).
+  - Renderer is a stack of `render::RenderLayer`s added in the `Renderer` constructor,
+    drawn back to front on the GL thread; `KeyboardLayout` gives key positions.
+    Shared `QuadBatch` for simple quads. No per-frame allocation.
+  - `tests/` holds the `GlitterTests` target (juce::UnitTest). Debug builds log to
+    `%TEMP%/Glitter/glitter-debug.log`. FPS shows in the window title (Debug only).
+  - Ownership note: Renderer construction (`src/render/Renderer.cpp`) is Lane B's; the
+    `MainComponent` wiring (`src/app`) is Lane C's.
+  - Not yet verified: Linux build, high-DPI scaling.
 - PC was reset; VS 2026 (MSVC 19.52), CMake 4.4.4, JUCE 9.0.7 in `external/JUCE` all present.
   CMake picks the VS 2026 **Build Tools** instance (`Program Files (x86)`), Community is also
   installed; both work.
