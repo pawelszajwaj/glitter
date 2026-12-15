@@ -2,6 +2,7 @@
 
 #include "app/SettingsComponent.h"
 #include "app/SettingsWindow.h"
+#include "app/SetupPickerComponent.h" // V-001
 #include "audio/AudioSettingsComponent.h"
 #include "core/DemoNoteSource.h"
 #include "midi/MidiInputSource.h"
@@ -37,6 +38,22 @@ MainComponent::MainComponent (const AppOptions& options)
 
     noteSource->start (noteFanout);
 
+    // V-001: visual setup: --setup wins (for this run only), else the saved choice.
+    setupLibrary.reload();
+    {
+        const auto wanted = options.setupName.isNotEmpty() ? options.setupName : settings.getSetupName();
+
+        if (! selectSetup (wanted, false))
+        {
+            if (wanted.isNotEmpty())
+                juce::Logger::writeToLog ("Setups: no setup named '" + wanted + "', using the default");
+
+            selectSetup (setupLibrary.getSetups().front().name, false);
+        }
+
+        setupToastUntil = 0.0;   // no name pop-up at launch
+    }
+
     keyRange = settings.getKeyRange();
     setKeyRange (keyRange);
     showFps = settings.getShowFps();
@@ -62,6 +79,7 @@ MainComponent::~MainComponent()
 
     fpsOverlay.unembed();
     gearOverlay.unembed();
+    setupOverlay.unembed(); // V-001
 
     if (noteSource != nullptr)
         noteSource->stop();
@@ -107,7 +125,40 @@ std::unique_ptr<juce::Component> MainComponent::createAudioSettings()
 
 std::unique_ptr<juce::Component> MainComponent::createVisualsSettings()
 {
-    return nullptr; // Lane B: controls for render::RenderSettings / render::Theme (B-004, B-005)
+    return std::make_unique<SetupPickerComponent> (*this); // V-001: setup picker (full editor: V-006)
+}
+
+//============================================================================== V-001
+bool MainComponent::selectSetup (const juce::String& name, bool remember)
+{
+    const auto* setup = setupLibrary.find (name);
+
+    if (setup == nullptr)
+        return false;
+
+    renderer.setSetup (*setup);
+
+    if (remember)
+        settings.setSetupName (setup->name);
+
+    setupToastUntil = juce::Time::getMillisecondCounterHiRes() * 0.001 + 2.0;
+    updateOverlays();
+    return true;
+}
+
+void MainComponent::cycleSetup (int steps)
+{
+    if (const auto* next = setupLibrary.getRelative (renderer.getSetupName(), steps))
+        selectSetup (next->name, true);
+}
+
+void MainComponent::reloadSetups()
+{
+    const auto current = renderer.getSetupName();
+    setupLibrary.reload();
+
+    if (! selectSetup (current, false))
+        selectSetup (setupLibrary.getSetups().front().name, false);
 }
 
 void MainComponent::setMidiInputDevice (const midi::MidiDeviceEntry& device)
@@ -198,6 +249,25 @@ bool MainComponent::keyPressed (const juce::KeyPress& key, juce::Component*)
         return true;
     }
 
+    // V-001: visual setups
+    if (key == juce::KeyPress (juce::KeyPress::F6Key))
+    {
+        cycleSetup (1);
+        return true;
+    }
+
+    if (key == juce::KeyPress (juce::KeyPress::F6Key, juce::ModifierKeys::shiftModifier, 0))
+    {
+        cycleSetup (-1);
+        return true;
+    }
+
+    if (key == juce::KeyPress (juce::KeyPress::F5Key))
+    {
+        reloadSetups();
+        return true;
+    }
+
     if (key == juce::KeyPress (',', juce::ModifierKeys::commandModifier, 0))
     {
         openSettings();
@@ -242,8 +312,27 @@ void MainComponent::showMenu()
                            [this, range] { setKeyRange (range); });
     }
 
+    // V-001: visual setups
+    juce::PopupMenu setups;
+    const auto currentSetup = renderer.getSetupName();
+
+    for (const auto& s : setupLibrary.getSetups())
+        setups.addItem (s.name, true, s.name == currentSetup, [this, name = s.name] { selectSetup (name, true); });
+
+    setups.addSeparator();
+    setups.addItem ("Next\tF6", [this] { cycleSetup (1); });
+    setups.addItem ("Previous\tShift+F6", [this] { cycleSetup (-1); });
+    setups.addItem ("Reload from disk\tF5", [this] { reloadSetups(); });
+    setups.addItem ("Open setups folder", []
+    {
+        const auto folder = render::SetupLibrary::getUserFolder();
+        folder.createDirectory();
+        folder.startAsProcess();
+    });
+
     juce::PopupMenu menu;
     menu.addItem ("Settings...\tCtrl+,", [this] { openSettings(); });
+    menu.addSubMenu ("Visual setup", setups); // V-001
     menu.addSeparator();
     menu.addItem ("Fullscreen\tF11", true, isFullscreen(), [this] { setFullscreen (! isFullscreen()); });
     menu.addItem ("Show FPS\tF3", true, showFps, [this] { setShowFps (! showFps); });
@@ -300,6 +389,20 @@ void MainComponent::updateOverlays()
     else if (fpsOverlay.isEmbedded())
     {
         fpsOverlay.unembed();
+    }
+
+    // V-001: the setup's name for a moment after a switch, centred at the top.
+    if (juce::Time::getMillisecondCounterHiRes() * 0.001 < setupToastUntil)
+    {
+        constexpr int toastWidth = 240;
+        setupOverlay.embed (*this);
+        setupOverlay.setText ("Setup: " + renderer.getSetupName());
+        setupOverlay.place (*this, { (getWidth() - toastWidth) / 2, margin, toastWidth, rowHeight });
+        setupOverlay.setVisible (true);
+    }
+    else if (setupOverlay.isEmbedded())
+    {
+        setupOverlay.unembed();
     }
 
     // Settings gear: only while the mouse is moving over the window (or hovering the gear).

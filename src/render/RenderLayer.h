@@ -2,6 +2,7 @@
 
 #include <juce_opengl/juce_opengl.h>
 
+#include "LayerParams.h"
 #include "RenderSettings.h"
 
 #include <array>
@@ -40,6 +41,12 @@ struct FrameContext
     GL_ONE_MINUS_SRC_ALPHA). A layer may change the blend function in render(); the shared
     QuadBatch is flushed right after render() returns, so its quads use that blend function.
     Animate from FrameContext::time / deltaTime only, so motion is the same at any frame rate.
+
+    Setups (V-001): a layer type is registered in LayerRegistry with its ParamSpecs and is
+    created through it, off the GL thread. When a setup is applied, the GL thread calls
+    applyParams() at the start of a frame, before render(); a layer may be reused across
+    setups (its state, e.g. live trails, carries over), so applyParams() can come at any
+    time between frames. See docs/SETUPS.md.
 */
 class RenderLayer
 {
@@ -48,6 +55,10 @@ public:
 
     /** GL context is ready: create shaders, buffers, textures. */
     virtual void contextCreated (juce::OpenGLContext&) {}
+
+    /** New parameter values from a setup. GL thread, between frames. Copy what you need into
+        members; must not allocate (the switch should be seamless). Default: no parameters. */
+    virtual void applyParams (const LayerParams&) {}
 
     /** Draw one frame. */
     virtual void render (const FrameContext& frame) = 0;

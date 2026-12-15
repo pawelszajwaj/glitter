@@ -1,6 +1,7 @@
 #include "NoteTrailLayer.h"
 
 #include "KeyboardLayout.h"
+#include "LayerRegistry.h"
 
 namespace glitter::render
 {
@@ -12,7 +13,6 @@ constexpr float minWidthRatio = 0.50f;      // of the key width, at velocity 0
 constexpr float minBrightness = 0.40f;      // at velocity 0
 constexpr float stemWidthRatio = 0.45f;     // pedal-sustained part, relative to the bar
 constexpr float stemBrightness = 0.55f;
-constexpr float fadeZoneRatio = 0.40f;      // top part of the space above the keys where trails fade
 constexpr float minAlphaAtTop = 0.15f;
 constexpr float headHeightLogical = 7.0f;   // bright leading edge at the top of a bar
 constexpr float minLengthLogical = 2.0f;
@@ -30,7 +30,27 @@ Rgba scaled (Rgba c, float alpha) noexcept
 {
     return c.withAlpha (c.a * alpha);
 }
+
+const LayerRegistration registration { LayerType::of<NoteTrailLayer> ("trails", "Note trails") };
 } // namespace
+
+ParamSpecs NoteTrailLayer::getParamSpecs()
+{
+    return { ParamSpec::number ("width", "Width", 1.0f, 0.1f, 3.0f),
+             ParamSpec::number ("brightness", "Brightness", 1.0f, 0.0f, 3.0f),
+             ParamSpec::number ("halo", "Halo", 1.0f, 0.0f, 4.0f),
+             ParamSpec::toggle ("head", "Bright head", true),
+             ParamSpec::number ("fadeZone", "Fade zone", 0.40f, 0.0f, 1.0f) };
+}
+
+void NoteTrailLayer::applyParams (const LayerParams& p)
+{
+    widthScale = p.getNumber ("width", 1.0f);
+    brightnessScale = p.getNumber ("brightness", 1.0f);
+    haloScale = p.getNumber ("halo", 1.0f);
+    drawHead = p.getToggle ("head", true);
+    fadeZone = p.getNumber ("fadeZone", 0.40f);
+}
 
 void NoteTrailLayer::render (const FrameContext& frame)
 {
@@ -44,7 +64,7 @@ void NoteTrailLayer::render (const FrameContext& frame)
 
     const Geometry g { area.getY(),
                        juce::jmax (1.0f, frame.settings.noteSpeed * frame.scale),
-                       area.getY() * fadeZoneRatio,
+                       area.getY() * fadeZone,
                        frame.scale,
                        frame.time };
 
@@ -83,8 +103,8 @@ void NoteTrailLayer::drawTrail (const NoteTrail& trail, const FrameContext& fram
 
     const bool black = KeyboardLayout::isBlackKey (trail.note);
     const auto keyWidth = black ? key.getWidth() : layout.getWhiteKeyWidth() * 0.82f;
-    const auto width = keyWidth * (minWidthRatio + (1.0f - minWidthRatio) * trail.velocity);
-    const auto brightness = minBrightness + (1.0f - minBrightness) * trail.velocity;
+    const auto width = keyWidth * (minWidthRatio + (1.0f - minWidthRatio) * trail.velocity) * widthScale;
+    const auto brightness = (minBrightness + (1.0f - minBrightness) * trail.velocity) * brightnessScale;
     const auto cx = key.getCentreX();
     auto& quads = frame.quads;
     const auto& theme = frame.settings.theme;
@@ -95,7 +115,7 @@ void NoteTrailLayer::drawTrail (const NoteTrail& trail, const FrameContext& fram
     {
         const auto stem = theme.sustained.withAlpha (brightness * stemBrightness);
         drawBar (quads, g, cx, juce::jmax (2.0f * g.scale, width * stemWidthRatio), releaseY, bottom,
-                 stem.withMultipliedAlpha (0.5f), stem, 0.6f);
+                 stem.withMultipliedAlpha (0.5f), stem, 0.6f * haloScale);
     }
 
     // Played part: from the strike down to the finger release.
@@ -104,7 +124,10 @@ void NoteTrailLayer::drawTrail (const NoteTrail& trail, const FrameContext& fram
         drawBar (quads, g, cx, width, top, releaseY,
                  held.withAlpha (0.55f * brightness),
                  held.interpolatedWith (theme.hot, 0.55f * trail.velocity).withAlpha (0.95f * brightness),
-                 1.0f);
+                 haloScale);
+
+        if (! drawHead)
+            return;
 
         // Bright leading edge: the moment the key was struck.
         const auto headHeight = juce::jmin (releaseY - top, headHeightLogical * g.scale);

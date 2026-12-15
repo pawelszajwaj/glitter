@@ -20,13 +20,29 @@ namespace glitter::render
       identical at any frame rate.
 
     Drawn with additive blending; fixed-size trail pool (NoteTrailTracker), no allocation.
+
+    Layer type "trails" (V-001). Parameters (defaults = the original look):
+      width       0.1–3, bar width multiplier
+      brightness  0–3, multiplies the bars' alpha
+      halo        0–4, the soft glow either side of a bar
+      head        on/off, the bright leading edge at the moment of the strike
+      fadeZone    0–1, part of the space above the keys (from the top) where trails fade out
 */
 class NoteTrailLayer final : public RenderLayer
 {
 public:
+    static ParamSpecs getParamSpecs();
+
+    void applyParams (const LayerParams&) override;
     void render (const FrameContext& frame) override;
 
 private:
+    float widthScale = 1.0f;
+    float brightnessScale = 1.0f;
+    float haloScale = 1.0f;
+    bool drawHead = true;
+    float fadeZone = 0.40f;
+
     struct Geometry
     {
         float keyTop;        // y where trails stand on the keys

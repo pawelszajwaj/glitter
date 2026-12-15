@@ -97,7 +97,8 @@ SettingsComponent::SettingsComponent (MainComponent& o,
     addAndMakeVisible (keyRangeNote);
 
     styleNote (shortcuts);
-    shortcuts.setText ("Shortcuts: F11 fullscreen; Esc leaves fullscreen; F3 FPS; Ctrl+Comma settings. "
+    shortcuts.setText ("Shortcuts: F11 fullscreen; Esc leaves fullscreen; F3 FPS; Ctrl+Comma settings; "
+                       "F6 / Shift+F6 next / previous setup, F5 reload setups. "   // V-001
                        "Right-click the view for a menu.", juce::dontSendNotification);
     addAndMakeVisible (shortcuts);
 

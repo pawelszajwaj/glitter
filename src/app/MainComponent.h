@@ -12,6 +12,7 @@
 #include "midi/MidiDevicePicker.h"
 #include "midi/MidiThru.h"
 #include "render/Renderer.h"
+#include "render/SetupLibrary.h" // V-001
 
 namespace glitter
 {
@@ -22,7 +23,8 @@ class SettingsWindow;
 // OpenGL renderer that draws into this component, plus the app shell around it
 // (fullscreen, FPS overlay, settings button, hotkeys).
 //
-// Hotkeys: F11 fullscreen on/off, Esc leaves fullscreen, F3 FPS on/off, Ctrl+, settings.
+// Hotkeys: F11 fullscreen on/off, Esc leaves fullscreen, F3 FPS on/off, Ctrl+, settings,
+// F6 / Shift+F6 next / previous visual setup, F5 reload setups from disk (V-001).
 // Right-click (or the gear) opens a menu with the same options. Every setting is saved in
 // AppSettings and restored at the next launch.
 class MainComponent final : public juce::Component,
@@ -61,6 +63,14 @@ public:
     void setKeyRange (KeyRange newRange);
     KeyRange getKeyRange() const noexcept       { return keyRange; }
 
+    // Visual setups (V-001): built-ins + the user's *.json files (render::SetupLibrary).
+    const render::SetupLibrary& getSetupLibrary() const noexcept { return setupLibrary; }   // V-001
+    juce::String getSetupName() const                            { return renderer.getSetupName(); }   // V-001
+    /** Shows the named setup (case-insensitive); `remember` saves it as the choice. V-001 */
+    bool selectSetup (const juce::String& name, bool remember);
+    void cycleSetup (int steps);   // V-001: +1 next, -1 previous; saved
+    void reloadSetups();           // V-001: re-reads the setups folder, re-applies the current one
+
     void mouseDown (const juce::MouseEvent&) override;
     void parentHierarchyChanged() override;
 
@@ -89,6 +99,9 @@ private:
     std::unique_ptr<NoteSource> noteSource;   // MIDI input, or DemoNoteSource with --demo
     midi::MidiInputSource* midiInput = nullptr; // = noteSource when it is the MIDI input
 
+    render::SetupLibrary setupLibrary;   // V-001
+    double setupToastUntil = 0.0;        // V-001: show the setup name until then
+
     KeyRange keyRange;
     bool showFps = false;
     bool fullscreenRestorePending = false;     // restore saved fullscreen once on screen
@@ -98,6 +111,7 @@ private:
 
     OverlayComponent fpsOverlay { OverlayComponent::Kind::text };
     OverlayComponent gearOverlay { OverlayComponent::Kind::gearButton };
+    OverlayComponent setupOverlay { OverlayComponent::Kind::text };   // V-001
     juce::Component::SafePointer<juce::Component> keyWindow;   // where the KeyListener is attached
     juce::Point<float> lastMousePosition;
     double lastMouseMoveTime = 0.0;

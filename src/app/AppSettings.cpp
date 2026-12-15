@@ -12,6 +12,7 @@ const char* const midiThruName   = "midi.thruName";
 const char* const keyRange       = "display.keyRange";
 const char* const showFps        = "display.showFps";
 const char* const fullscreen     = "display.fullscreen";
+const char* const setupName      = "visuals.setup";   // V-001
 } // namespace keys
 
 AppSettings::AppSettings()
@@ -71,6 +72,9 @@ void AppSettings::setShowFps (bool show)   { getFile().setValue (keys::showFps, 
 
 bool AppSettings::getFullscreen()          { return getFile().getBoolValue (keys::fullscreen, false); }
 void AppSettings::setFullscreen (bool f)   { getFile().setValue (keys::fullscreen, f); }
+
+juce::String AppSettings::getSetupName()              { return getFile().getValue (keys::setupName); }   // V-001
+void AppSettings::setSetupName (const juce::String& n) { getFile().setValue (keys::setupName, n); }       // V-001
 
 void AppSettings::save()
 {

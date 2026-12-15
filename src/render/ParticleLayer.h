@@ -21,11 +21,21 @@ namespace glitter::render
     cooling to the note colour (Theme: hot -> note colour; embers of pedal-held notes use
     the sustained colour). Additive blending, own shader, fixed pool
     (ParticleSystem::capacity) and a vertex buffer sized once: no per-frame allocation.
+
+    Layer type "particles" (V-001). Parameters (multipliers; defaults = the original look):
+      bursts   0–4, sparks per strike        embers   0–4, embers per second while held
+      speed    0.1–3, spark launch speed     spread   0.1–3, width of the spark fan
+      gravity  -2–3, negative = sparks float up    size  0.2–4, spark and ember size
+      flare    on/off, the short flash where the key meets the trail
 */
 class ParticleLayer final : public RenderLayer
 {
 public:
     ParticleLayer();
+
+    static ParamSpecs getParamSpecs();
+
+    void applyParams (const LayerParams&) override;
 
     void contextCreated (juce::OpenGLContext&) override;
     void render (const FrameContext& frame) override;
@@ -38,6 +48,10 @@ private:
         float u, v;      // -1..1 across / along the streak
         float r, g, b, a;
     };
+
+    float burstScale = 1.0f, emberScale = 1.0f, speedScale = 1.0f, spreadScale = 1.0f;
+    float gravityScale = 1.0f, sizeScale = 1.0f;
+    bool drawFlare = true;
 
     ParticleSystem particles;
     juce::Random random;
