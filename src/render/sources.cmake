@@ -3,23 +3,37 @@ set(GLITTER_RENDER_SOURCES
     src/render/BackgroundLayer.cpp
     src/render/BloomEffect.cpp
     src/render/BuiltInSetups.cpp
+    src/render/CloudLayer.cpp
+    src/render/FogLayer.cpp
     src/render/FrameAllocationCounter.cpp
     src/render/JsonValues.cpp
     src/render/KeyboardLayer.cpp
     src/render/KeyboardLayout.cpp
     src/render/LayerParams.cpp
     src/render/LayerRegistry.cpp
+    src/render/LightningBolt.cpp
+    src/render/LightningLayer.cpp
+    src/render/MotesLayer.cpp
     src/render/NoteTrailLayer.cpp
     src/render/NoteTrailTracker.cpp
     src/render/ParticleLayer.cpp
     src/render/ParticleSystem.cpp
     src/render/QuadBatch.cpp
+    src/render/RainLayer.cpp
     src/render/Renderer.cpp
     src/render/RenderSettings.h
     src/render/Rgba.h
     src/render/Setup.cpp
     src/render/SetupLibrary.cpp
-    src/render/Theme.cpp)
+    src/render/SkyLayer.cpp
+    src/render/SnowCapLayer.cpp
+    src/render/SnowCover.cpp
+    src/render/SnowLayer.cpp
+    src/render/SpriteBatch.cpp
+    src/render/Theme.cpp
+    src/render/WeatherActivity.cpp
+    src/render/WeatherInput.cpp
+    src/render/WeatherSetups.cpp)
 
 # Logic-only render code (no GL / juce_graphics) and its tests, built into GlitterTests.
 set(GLITTER_RENDER_TEST_SOURCES
@@ -27,12 +41,17 @@ set(GLITTER_RENDER_TEST_SOURCES
     src/render/JsonValues.cpp
     src/render/LayerParams.cpp
     src/render/LayerRegistry.cpp
+    src/render/LightningBolt.cpp
     src/render/NoteTrailTracker.cpp
     src/render/ParticleSystem.cpp
     src/render/Setup.cpp
     src/render/SetupLibrary.cpp
+    src/render/SnowCover.cpp
     src/render/Theme.cpp
+    src/render/WeatherActivity.cpp
+    src/render/WeatherSetups.cpp
     tests/NoteTrailTrackerTests.cpp
     tests/ParticleSystemTests.cpp
     tests/SetupTests.cpp
-    tests/ThemeTests.cpp)
+    tests/ThemeTests.cpp
+    tests/WeatherTests.cpp)
