@@ -1,0 +1,6 @@
+/build/
+/out/
+/external/JUCE/
+/.vs/
+CMakeUserPresets.json
+*.user

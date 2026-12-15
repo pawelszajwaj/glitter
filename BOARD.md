@@ -1,0 +1,106 @@
+# Glitter — Task Board
+
+**How to use this board** (agents: read `CLAUDE.md` first)
+- Statuses: `todo` · `in progress` · `review` · `done` · `blocked`
+- Only the **coordinator** (the main session) edits this file. Workers read it, take the task
+  they were given, and report back; the coordinator updates status and merges.
+- A task can start only when everything in **Needs** is `done`.
+- A task is done only when its **Done when** is met *and* the app builds.
+
+---
+
+## Phase 0 — Foundation (one agent, in order)
+
+| ID | Task | Status | Owner | Needs |
+|---|---|---|---|---|
+| G-001 | Repo, docs, board, agent rules | done | coordinator | — |
+| G-002 | CMake + JUCE skeleton app | todo | — | Visual Studio 2026 installed |
+| G-003 | Core types & interfaces (`src/core`) | todo | — | G-002 |
+| G-004 | Demo note source | todo | — | G-003 |
+| G-005 | Minimal OpenGL render loop + keyboard | todo | — | G-004 |
+
+- **G-002** — `CMakeLists.txt` + `CMakePresets.json` (Windows/VS 2026 preset, Linux preset),
+  JUCE from `GLITTER_JUCE_DIR`, ASIO enabled on Windows, `juce_opengl` linked.
+  *Done when:* `cmake --preset windows` + build produces `Glitter.exe` that opens an empty
+  window titled "Glitter".
+- **G-003** — `NoteEvent`, `NoteEventQueue` (AbstractFifo, SPSC), `KeyboardState`,
+  `NoteSource` as described in `docs/ARCHITECTURE.md`.
+  *Done when:* types compile; a small unit test (JUCE UnitTest or plain asserts) covers queue
+  push/pop and KeyboardState note on/off/sustain.
+- **G-004** — `DemoNoteSource`: plays chords, runs, and sustained notes with varied velocity,
+  on a timer, through the same queue as real MIDI. Toggle with `--demo` flag.
+  *Done when:* running with `--demo` produces events visible in a debug log.
+- **G-005** — OpenGL context on the main component, render loop, 88-key keyboard drawn,
+  keys light up from `KeyboardState`.
+  *Done when:* `Glitter.exe --demo` shows keys lighting up in time, at 60 FPS.
+
+---
+
+## Phase 1 — Parallel lanes (start after G-005, up to 3 agents)
+
+### Lane A — Audio & plugin host (`src/audio`)
+
+| ID | Task | Status | Owner | Needs |
+|---|---|---|---|---|
+| A-001 | Audio device setup (ASIO/WASAPI, buffer size, save/restore) | todo | — | G-005 |
+| A-002 | Scan VST3s, load a plugin, feed it MIDI | todo | — | A-001 |
+| A-003 | Plugin editor window + plugin state save/restore | todo | — | A-002 |
+| A-004 | Listen-only mode (audio engine fully off) | todo | — | A-001 |
+
+- **A-001** *Done when:* Focusrite USB ASIO selectable, buffer size choosable, choice survives
+  restart.
+- **A-002** *Done when:* Addictive Keys loads and plays from the demo source and from the piano.
+- **A-003** *Done when:* the Addictive Keys window opens from Glitter; chosen preset is restored
+  on next launch.
+- **A-004** *Done when:* with listen-only on, Glitter opens no audio device and Addictive Keys
+  standalone can play at the same time.
+
+### Lane B — Visuals (`src/render`)
+
+| ID | Task | Status | Owner | Needs |
+|---|---|---|---|---|
+| B-001 | Rising note trails (velocity → width/brightness, sustain) | todo | — | G-005 |
+| B-002 | Particle system (sparks on note-on) | todo | — | B-001 |
+| B-003 | Glow / bloom post-process | todo | — | B-001 |
+| B-004 | Themes & colour settings (data only, UI in C-002) | todo | — | B-001 |
+
+- Develop against `--demo`; no piano needed.
+- *Done when (all):* 60+ FPS at 1080p with a dense demo passage; nothing allocates per frame
+  in steady state.
+
+### Lane C — MIDI input & app shell (`src/midi`, `src/app`)
+
+| ID | Task | Status | Owner | Needs |
+|---|---|---|---|---|
+| C-001 | MIDI input: list devices, open, hot-plug | todo | — | G-005 |
+| C-002 | Settings window (MIDI, audio, plugin, visuals) + config file | todo | — | C-001 |
+| C-003 | Borderless fullscreen, key range, FPS counter | todo | — | G-005 |
+| C-004 | MIDI thru to a virtual port (optional fallback) | todo | — | C-001 |
+
+- **C-001** *Done when:* the piano shows up, notes reach `KeyboardState`, unplug/replug
+  recovers without restart.
+- **C-002** owns the settings UI for all lanes; A and B expose plain settings structs, C
+  draws the controls.
+
+---
+
+## Phase 2 — Integration & polish
+
+| ID | Task | Status | Owner | Needs |
+|---|---|---|---|---|
+| P-001 | End-to-end latency check (key → sound, key → pixels) | todo | — | A-002, B-001, C-001 |
+| P-002 | Windows installer / portable zip | todo | — | Phase 1 |
+| P-003 | Linux build check (listen-only + native VST3) | todo | — | Phase 1 |
+
+---
+
+## Requests to the coordinator
+
+Changes needed in `src/core` or another lane's folder go here (coordinator adds them on
+behalf of the worker).
+
+- *(none yet)*
+
+## Open questions
+
+- Piano model and how it connects (USB / 5-pin + interface)? Needed for C-001 testing.

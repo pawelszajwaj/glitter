@@ -1,0 +1,46 @@
+# Glitter — rules for agents
+
+Live piano visualizer (C++20 / JUCE / CMake). Read these before doing anything:
+
+1. `docs/ARCHITECTURE.md` — modules, data flow, core contracts.
+2. `BOARD.md` — tasks, status, what you are allowed to start.
+
+## Roles
+
+- **Coordinator** — the main session. Owns `BOARD.md`, `src/core`, `CMakeLists.txt`,
+  `CMakePresets.json`, the docs, and merging. Hands out tasks.
+- **Worker** — any other agent. Works on exactly the task(s) it was given.
+
+## Worker rules
+
+- Work only in your lane's folder (Lane A `src/audio`, Lane B `src/render`, Lane C
+  `src/midi` + `src/app`). Touching another folder, `src/core` or the build files means:
+  stop and put a request in your report instead.
+- Don't edit `BOARD.md`. Report status in your final message; the coordinator updates it.
+- Work in your own git worktree on a branch named `<task-id>-<short-name>`
+  (e.g. `b-002-particles`). Commit there. Never merge to `main`, never push.
+- JUCE is not in the repo. Configure with
+  `-DGLITTER_JUCE_DIR=D:/Programming/glitter/external/JUCE` when in a worktree.
+- Before reporting: the project builds with no new warnings, and the task's **Done when**
+  is checked. Say exactly what you verified and what you couldn't (e.g. "no piano attached,
+  tested with --demo only").
+
+## Final report format
+
+```
+Task: <id> — <status: review | blocked>
+Branch: <branch>
+Changed: <files>
+Verified: <what you ran / saw>
+Not verified: <anything left>
+Requests: <changes needed outside your folder, or none>
+```
+
+## Code rules
+
+- C++20, JUCE style (`camelCase` members, `PascalCase` types), one class per file pair.
+- Audio thread and MIDI callback: no locks, no allocation, no logging, no UI calls.
+- Render thread: no per-frame heap allocation in steady state.
+- Windows-only code behind `#if JUCE_WINDOWS`; keep Linux building.
+- `--demo` must keep working; it's how visuals are tested without a piano.
+- No visuals, names or assets copied from Embers, Synthesia or other products.
