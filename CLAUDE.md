@@ -21,7 +21,9 @@ A new coordinator reads `docs/HANDOFF.md` after the files above.
 
 - Work only in your lane's folder (Lane A `src/audio`, Lane B `src/render`, Lane C
   `src/midi` + `src/app`). Touching another folder, `src/core` or the build files means:
-  stop and put a request in your report instead.
+  stop and put a request in your report instead. Exceptions are listed under
+  "How the lanes connect" in `BOARD.md`. Add your source files to your lane's
+  `src/<lane>/sources.cmake`, never to `CMakeLists.txt`.
 - Don't edit `BOARD.md`. Report status in your final message; the coordinator updates it.
 - Work in your own git worktree on a branch named `<task-id>-<short-name>`
   (e.g. `b-002-particles`). Commit there. Never merge to `main`, never push.

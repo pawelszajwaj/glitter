@@ -14,7 +14,7 @@ namespace glitter
 
     A background thread loops through phrases — pedalled chord progressions, fast scale runs,
     long sustained notes with a sparse melody, and full-range sweeps from A0 (21) to C8 (108)
-    — with varied velocity, and pushes them into a NoteEventQueue exactly like MIDI input
+    — with varied velocity, and pushes them into a NoteSink exactly like MIDI input
     would. All notes stay inside the 88-key range.
 
     In Debug builds every pushed event is written with juce::Logger::writeToLog().
@@ -30,7 +30,7 @@ public:
     ~DemoNoteSource() override;
 
     juce::String getName() const override { return "Demo"; }
-    bool start (NoteEventQueue& queue) override;
+    bool start (NoteSink& sink) override;
     void stop() override;
     bool isRunning() const override;
 
@@ -47,7 +47,7 @@ private:
     class Worker;
     std::unique_ptr<Worker> worker;
 
-    NoteEventQueue* queue = nullptr;
+    NoteSink* queue = nullptr;
     juce::Random random;
     std::vector<Scheduled> schedule;   // current phrase, sorted by time
     size_t cursor = 0;

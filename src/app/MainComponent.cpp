@@ -11,10 +11,12 @@ MainComponent::MainComponent (const AppOptions& options)
 
     renderer.attachTo (*this);
 
+    noteFanout.add (noteQueue);
+
     if (options.demo)
     {
         noteSource = std::make_unique<DemoNoteSource>();
-        noteSource->start (noteQueue);
+        noteSource->start (noteFanout);
     }
 
    #if JUCE_DEBUG

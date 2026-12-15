@@ -27,6 +27,14 @@ set(GLITTER_CORE_SOURCES
     src/core/KeyboardState.cpp
     src/core/NoteEventQueue.cpp)
 
+# Each lane lists its own files in its own folder, so parallel workers never edit the same
+# list. Each file sets GLITTER_<LANE>_SOURCES (paths relative to the repo root) and,
+# optionally, GLITTER_<LANE>_TEST_SOURCES for tests/ files that test that lane.
+include(src/audio/sources.cmake)    # Lane A
+include(src/render/sources.cmake)   # Lane B
+include(src/midi/sources.cmake)     # Lane C
+include(src/app/sources.cmake)      # Lane C
+
 # ---- App ---------------------------------------------------------------------
 juce_add_gui_app(Glitter
     PRODUCT_NAME "Glitter"
@@ -34,12 +42,11 @@ juce_add_gui_app(Glitter
 
 target_sources(Glitter PRIVATE
     ${GLITTER_CORE_SOURCES}
-    src/Main.cpp
-    src/app/MainComponent.cpp
-    src/render/KeyboardLayer.cpp
-    src/render/KeyboardLayout.cpp
-    src/render/QuadBatch.cpp
-    src/render/Renderer.cpp)
+    ${GLITTER_AUDIO_SOURCES}
+    ${GLITTER_RENDER_SOURCES}
+    ${GLITTER_MIDI_SOURCES}
+    ${GLITTER_APP_SOURCES}
+    src/Main.cpp)
 
 target_include_directories(Glitter PRIVATE src)
 
@@ -83,7 +90,13 @@ target_sources(GlitterTests PRIVATE
     tests/TestMain.cpp
     tests/NoteEventQueueTests.cpp
     tests/KeyboardStateTests.cpp
-    tests/DemoNoteSourceTests.cpp)
+    tests/DemoNoteSourceTests.cpp
+    tests/NoteFanoutTests.cpp
+    # Lane tests: logic only (juce_core / juce_events / juce_audio_basics), no GL, no devices.
+    ${GLITTER_AUDIO_TEST_SOURCES}
+    ${GLITTER_RENDER_TEST_SOURCES}
+    ${GLITTER_MIDI_TEST_SOURCES}
+    ${GLITTER_APP_TEST_SOURCES})
 
 target_include_directories(GlitterTests PRIVATE src)
 
@@ -93,6 +106,8 @@ target_compile_definitions(GlitterTests PRIVATE
 target_link_libraries(GlitterTests
     PRIVATE
         juce::juce_core
+        juce::juce_events
+        juce::juce_audio_basics
     PUBLIC
         juce::juce_recommended_config_flags
         juce::juce_recommended_warning_flags)

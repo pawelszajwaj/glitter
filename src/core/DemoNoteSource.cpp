@@ -65,7 +65,7 @@ DemoNoteSource::~DemoNoteSource()
     stop();
 }
 
-bool DemoNoteSource::start (NoteEventQueue& q)
+bool DemoNoteSource::start (NoteSink& q)
 {
     stop();
 

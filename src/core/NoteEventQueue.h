@@ -1,6 +1,7 @@
 #pragma once
 
 #include "NoteEvent.h"
+#include "NoteSink.h"
 
 #include <atomic>
 #include <cstdint>
@@ -20,7 +21,7 @@ namespace glitter
     Handing the producer role from one source to another (e.g. demo -> MIDI) is fine as long
     as the old one has fully stopped first (NoteSource::stop() guarantees that).
 */
-class NoteEventQueue
+class NoteEventQueue final : public NoteSink
 {
 public:
     static constexpr int defaultCapacity = 4096;
@@ -29,7 +30,7 @@ public:
     explicit NoteEventQueue (int capacity = defaultCapacity);
 
     /** Producer thread only. Returns false (and counts a drop) if the queue is full. */
-    bool push (const NoteEvent& event) noexcept;
+    bool push (const NoteEvent& event) noexcept override;
 
     /** Consumer thread only. Returns false if the queue is empty. */
     bool pop (NoteEvent& event) noexcept;

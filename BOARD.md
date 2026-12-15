@@ -38,6 +38,15 @@
 
 ## Phase 1 — Parallel lanes (start after G-005, up to 3 agents)
 
+**How the lanes connect** (coordinator's rules, to keep merges clean):
+- Note flow: the active `NoteSource` pushes into `MainComponent::noteFanout` (`NoteFanout`,
+  `src/core/NoteSink.h`), which feeds the renderer's `noteQueue` and — once A-002 lands —
+  the audio engine's own `NoteEventQueue` (consumed on the audio thread).
+- Each lane lists its files in its own `src/<lane>/sources.cmake`; don't edit `CMakeLists.txt`.
+- `src/app/MainComponent.*` belongs to Lane C. Lane A may add only the few lines needed to
+  own and start its `AudioEngine`, each marked `// Lane A`; Lane B touches nothing in
+  `src/app` (layers are added in `Renderer`'s constructor). Settings UI for every lane is C-002.
+
 ### Lane A — Audio & plugin host (`src/audio`)
 
 | ID | Task | Status | Owner | Needs |
@@ -63,6 +72,13 @@
 | B-002 | Particle system (sparks on note-on) | todo | — | B-001 |
 | B-003 | Glow / bloom post-process | todo | — | B-001 |
 | B-004 | Themes & colour settings (data only, UI in C-002) | todo | — | B-001 |
+| B-005 | Frame pacing: no fixed FPS cap | todo | — | G-005 |
+
+- **B-005** — VSync stays on by default and follows the monitor's refresh rate (60, 144,
+  240 Hz…), never a hard-coded 60. Add a setting to turn VSync off (uncapped). Animation
+  must use real frame time (`deltaTime`), so it looks the same at any rate.
+  *Done when:* with VSync off, the FPS readout goes well above the monitor's refresh rate;
+  with it on, it matches the refresh rate; demo looks the same speed either way.
 
 - Develop against `--demo`; no piano needed.
 - *Done when (all):* 60+ FPS at 1080p with a dense demo passage; nothing allocates per frame
