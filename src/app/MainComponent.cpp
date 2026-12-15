@@ -1,6 +1,7 @@
 #include "MainComponent.h"
 
 #include "core/DemoNoteSource.h"
+#include "midi/MidiInputSource.h"
 
 namespace glitter
 {
@@ -14,10 +15,11 @@ MainComponent::MainComponent (const AppOptions& options)
     noteFanout.add (noteQueue);
 
     if (options.demo)
-    {
         noteSource = std::make_unique<DemoNoteSource>();
-        noteSource->start (noteFanout);
-    }
+    else
+        noteSource = std::make_unique<midi::MidiInputSource>();
+
+    noteSource->start (noteFanout);
 
    #if JUCE_DEBUG
     startTimer (500); // FPS readout in the window title (Debug only; C-003 adds a real one)

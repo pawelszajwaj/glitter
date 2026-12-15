@@ -6,7 +6,7 @@ namespace glitter
 {
 /** Settings that come from the command line.
 
-    --demo   play fake notes from DemoNoteSource instead of (later) MIDI input.
+    --demo   play fake notes from DemoNoteSource instead of MIDI input.
 */
 struct AppOptions
 {

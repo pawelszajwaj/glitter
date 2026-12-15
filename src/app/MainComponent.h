@@ -24,7 +24,7 @@ private:
     NoteEventQueue noteQueue;      // -> renderer (GL thread is the consumer)
     NoteFanout noteFanout;         // what the note source pushes into; feeds noteQueue (+ audio, A-002)
     render::Renderer renderer { noteQueue };
-    std::unique_ptr<NoteSource> noteSource;   // demo for now; MIDI input in C-001
+    std::unique_ptr<NoteSource> noteSource;   // MIDI input, or DemoNoteSource with --demo
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (MainComponent)
 };
