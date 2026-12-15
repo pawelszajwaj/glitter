@@ -32,16 +32,32 @@ class GlitterApplication final : public juce::JUCEApplication
 public:
     const juce::String getApplicationName() override    { return JUCE_APPLICATION_NAME_STRING; }
     const juce::String getApplicationVersion() override { return JUCE_APPLICATION_VERSION_STRING; }
-    bool moreThanOneInstanceAllowed() override           { return false; }
+    // Debug builds: setting the environment variable GLITTER_INSTANCE=<name> allows several
+    // Glitters at once (parallel testing by agents) and logs to glitter-debug-<name>.log.
+    bool moreThanOneInstanceAllowed() override           { return getTestInstanceName().isNotEmpty(); }
+
+    static juce::String getTestInstanceName()
+    {
+       #if JUCE_DEBUG
+        return juce::SystemStats::getEnvironmentVariable ("GLITTER_INSTANCE", {})
+                   .retainCharacters ("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_");
+       #else
+        return {};
+       #endif
+    }
 
     void initialise (const juce::String&) override
     {
         const auto options = AppOptions::fromCommandLine (getCommandLineParameterArray());
 
        #if JUCE_DEBUG
-        // Debug builds log to %TEMP%/Glitter/glitter-debug.log (demo events, etc.).
+        // Debug builds log to %TEMP%/Glitter/glitter-debug.log (demo events, etc.), or to
+        // glitter-debug-<name>.log with GLITTER_INSTANCE=<name>.
+        const auto instance = getTestInstanceName();
         const auto logFile = juce::File::getSpecialLocation (juce::File::tempDirectory)
-                                 .getChildFile ("Glitter").getChildFile ("glitter-debug.log");
+                                 .getChildFile ("Glitter")
+                                 .getChildFile (instance.isEmpty() ? "glitter-debug.log"
+                                                                   : "glitter-debug-" + instance + ".log");
         logFile.deleteFile();
         logger = std::make_unique<juce::FileLogger> (logFile, "Glitter debug log"
                                                      + juce::String (options.demo ? " (--demo)" : ""));

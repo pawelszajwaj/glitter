@@ -41,6 +41,11 @@ A new coordinator reads `docs/HANDOFF.md` after the files above.
   window (PowerShell `CopyFromScreen` on its window rect). Drive Glitter with command-line
   flags or window messages sent to Glitter's own window only — never SendKeys or keystrokes
   that could land in another app.
+- Several agents test at once: in Debug builds, set the environment variable
+  `GLITTER_INSTANCE=<your-task-id>` before starting Glitter. Then more than one Glitter may run,
+  and yours logs to `%TEMP%\Glitter\glitter-debug-<your-task-id>.log`. Use `--listen-only`
+  unless you need sound (only one app can hold the ASIO device), and prefer flags that are not
+  saved (`--setup`, `--pedal`) so you don't change the user's saved settings.
 - Close every Glitter you start. If something can only be checked by a person (sound,
   how a preset looks), say so in your report instead.
 

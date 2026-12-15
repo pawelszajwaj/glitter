@@ -56,6 +56,7 @@
 | A-003 | Plugin editor window + plugin state save/restore | done | lane-a-audio | A-002 |
 | A-004 | Listen-only mode (audio engine fully off) | done | lane-a-audio | A-001 |
 | A-005 | Stream copy: second audio output for Discord/OBS | done | a-005-worker | A-002 |
+| A-006 | Plugin folders: pick any VST3 instrument (VST3 only) | in progress | a-006-worker | A-002 |
 
 - **A-001** *Done when:* Focusrite USB ASIO selectable, buffer size choosable, choice survives
   restart.
@@ -64,6 +65,9 @@
   on next launch.
 - **A-004** *Done when:* with listen-only on, Glitter opens no audio device and Addictive Keys
   standalone can play at the same time.
+- **A-006** — user-editable list of VST3 plugin folders (defaults: the standard VST3 folder,
+  `D:\Music\VST`, `D:\Music\Ample Sound`), Rescan searches them all, the Instrument dropdown
+  lists every VST3 instrument found. VST2 is **not** wanted (user decision).
 - **A-005** — ASIO bypasses the Windows audio engine, so Discord/OBS can't capture
   Glitter's sound (the Scarlett 2i2 3rd gen has no loopback). Keep playing to the user over
   ASIO (low latency) and also send a copy of the plugin output to a normal Windows output
@@ -128,11 +132,11 @@ and the colours. The user wants many built-in setups *and* full customization.
 | ID | Task | Status | Owner | Needs |
 |---|---|---|---|---|
 | V-001 | Setup system: preset format, load/save, switch live | done | v-001-worker | Phase 1 merged |
-| V-002 | Colour setups | todo | — | V-001 |
-| V-003 | Element setups | todo | — | V-001 |
-| V-004 | Weather setups | todo | — | V-001 |
+| V-002 | Colour setups | in progress | v-002-worker | V-001 |
+| V-003 | Element setups | in progress | v-003-worker | V-001 |
+| V-004 | Weather setups | in progress | v-004-worker | V-001 |
 | V-005 | Special setups (mosaic, …) | todo | — | V-001 |
-| V-006 | Customization UI (edit, duplicate, save your own) | todo | — | V-001, C-002 |
+| V-006 | Customization UI (edit, duplicate, save your own) | in progress | v-006-worker | V-001, C-002 |
 
 - **V-001** — `render::Setup`: layer list + per-layer parameters + `Theme`, stored as JSON
   (built-ins compiled in, user setups in `%APPDATA%\Glitter\setups\`). Switch setups while
@@ -147,6 +151,14 @@ and the colours. The user wants many built-in setups *and* full customization.
   settling on keys).
 - **V-005** — special/custom looks, starting with **mosaic** (tile-based notes/background);
   more ideas collected here as the user brings them.
+- **User wishes for V-006 (2026-12-16):** everything on/off and colour-customizable; a
+  colour wheel; key lighting on press (on/off, colours); particles on key press (on/off,
+  amount, colours); a background (colour, gradient or the user's own image) with adjustable
+  opacity. Start with element presets, then weather, then basic colours.
+- **Parallel rules for V-002..V-006:** V-006 owns the shared render infrastructure
+  (`Renderer`, `Setup`, `LayerParams`, `LayerRegistry`, `KeyboardLayer`, existing layers) and
+  `src/app`; V-002 owns `Theme`; V-003/V-004 only add their own files + registration lines and
+  put anything else in Requests.
 - **V-006** — also covers the still-empty **Visuals** page of the settings window: controls for
   `render::RenderSettings` (VSync, note speed, particles, bloom) and the theme picker.
 - **V-006** — settings-window page to pick a setup, tweak its parameters live, save as a
