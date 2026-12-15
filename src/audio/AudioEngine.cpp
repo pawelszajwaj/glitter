@@ -61,7 +61,11 @@ void AudioEngine::start (const AudioOptions& opts)
     log ("settings " + AudioSettings::getDefaultFile().getFullPathName()
          + ", plugin \"" + settings.pluginName + "\", buffer " + juce::String (settings.bufferSize)
          + (settings.listenOnly ? ", listen-only (saved)" : "")
-         + (options.listenOnly ? ", listen-only (--listen-only)" : ""));
+         + (options.listenOnly ? ", listen-only (--listen-only)" : "")
+         + ", stream copy " + (isStreamCopyOn() ? "on (" + (getStreamCopyDeviceChoice().isEmpty() ? juce::String ("default output")
+                                                                                                  : "\"" + getStreamCopyDeviceChoice() + "\"") + ")"
+                                                : juce::String ("off"))
+         + (options.streamCopy.isNotEmpty() ? " (--stream-copy)" : ""));
 
     // Open the device and load the plugin after the window is up.
     triggerAsyncUpdate();
@@ -129,11 +133,14 @@ void AudioEngine::startHostMode()
 
     if (error.isNotEmpty())
         log ("plugin: " + error);
+
+    applyStreamCopy();
 }
 
 void AudioEngine::stopHostMode()
 {
     active.store (false, std::memory_order_relaxed);
+    closeStreamCopy();
     storeDeviceState();
     unloadPlugin();
     closeDevice();
@@ -273,6 +280,134 @@ void AudioEngine::changeListenerCallback (juce::ChangeBroadcaster*)
     saveSettings();
     log ("device: " + getDeviceDescription());
     sendChangeMessage();
+}
+
+//==============================================================================
+StreamCopyOutput& AudioEngine::getStreamCopyOutput()
+{
+    if (streamCopy == nullptr)
+        streamCopy = std::make_unique<StreamCopyOutput>();
+
+    return *streamCopy;
+}
+
+bool AudioEngine::isStreamCopyOn() const
+{
+    if (options.streamCopy.isNotEmpty())
+        return ! options.streamCopy.equalsIgnoreCase ("off");
+
+    return settings.streamCopy;
+}
+
+juce::String AudioEngine::getStreamCopyDeviceChoice() const
+{
+    if (options.streamCopy.isNotEmpty() && ! options.streamCopy.equalsIgnoreCase ("off"))
+        return options.streamCopy.equalsIgnoreCase ("default") ? juce::String() : options.streamCopy;
+
+    return settings.streamCopyDevice;
+}
+
+void AudioEngine::setStreamCopy (bool shouldBeOn, const juce::String& deviceName)
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+
+    settings.streamCopy = shouldBeOn;
+    settings.streamCopyDevice = deviceName.equalsIgnoreCase ("default") ? juce::String() : deviceName;
+    options.streamCopy.clear(); // an explicit choice replaces the command-line override
+
+    applyStreamCopy();
+    saveSettings();
+    sendChangeMessage();
+}
+
+void AudioEngine::setStreamCopyGain (float gain)
+{
+    JUCE_ASSERT_MESSAGE_THREAD
+
+    settings.streamCopyGain = juce::jlimit (0.0f, 1.0f, gain);
+
+    if (streamCopy != nullptr)
+        streamCopy->getReader().setGain (settings.streamCopyGain);
+
+    saveSettings();
+}
+
+juce::StringArray AudioEngine::getStreamCopyDeviceNames()
+{
+    return getStreamCopyOutput().getDeviceNames();
+}
+
+void AudioEngine::applyStreamCopy()
+{
+    if (! deviceOpen || ! isStreamCopyOn())
+    {
+        closeStreamCopy();
+        return;
+    }
+
+    auto& output = getStreamCopyOutput();
+    const auto choice = getStreamCopyDeviceChoice();
+
+    // Already on the right device?
+    if (output.isOpen() && streamCopyError.isEmpty()
+        && (choice.isEmpty() ? output.getOpenDeviceName() == output.getDefaultDeviceName()
+                             : output.getOpenDeviceName().containsIgnoreCase (choice)))
+        return;
+
+    player.setStreamCopyBuffer (nullptr);
+    output.getReader().setGain (settings.streamCopyGain);
+    streamCopyError = output.open (choice);
+
+    if (streamCopyError.isNotEmpty())
+    {
+        log ("stream copy: " + streamCopyError + "; outputs available: " + output.getDeviceNames().joinIntoString (", "));
+        return;
+    }
+
+    player.setStreamCopyBuffer (&output.getBuffer());
+    log ("stream copy: opened " + output.getDeviceDescription() + "; main device unchanged: " + getDeviceDescription());
+}
+
+void AudioEngine::closeStreamCopy()
+{
+    streamCopyError.clear();
+    player.setStreamCopyBuffer (nullptr); // the buffer itself lives on, so a block in flight is safe
+
+    if (streamCopy != nullptr && streamCopy->isOpen())
+    {
+        streamCopy->close();
+        log ("stream copy: closed");
+    }
+}
+
+juce::String AudioEngine::getStreamCopyStatus()
+{
+    if (! isStreamCopyOn())
+        return "Off";
+
+    if (isListenOnly())
+        return "Listen-only mode: no plugin output to copy (stream copy does nothing)";
+
+    if (! deviceOpen)
+        return "Main audio device is not open";
+
+    if (streamCopyError.isNotEmpty())
+        return "Error: " + streamCopyError;
+
+    if (streamCopy == nullptr || ! streamCopy->isOpen())
+        return "Not open";
+
+    auto& output = *streamCopy;
+    juce::String state;
+
+    if (output.hasDeviceError())
+        state = "device error (unplugged?)";
+    else if (output.isFlowing())
+        state = "audio flowing, " + juce::String (juce::roundToInt (output.getReader().getFillMs())) + " ms buffered";
+    else
+        state = "waiting for audio";
+
+    return output.getDeviceDescription() + " - " + state;
 }
 
 //==============================================================================
@@ -533,7 +668,7 @@ void AudioEngine::showSettingsDialog()
     }
 
     auto content = std::make_unique<AudioSettingsComponent> (*this);
-    content->setSize (540, 480);
+    content->setSize (540, 640);
 
     juce::DialogWindow::LaunchOptions launch;
     launch.dialogTitle = "Glitter audio";
@@ -567,6 +702,27 @@ void AudioEngine::timerCallback()
              + juce::String (peak, 4) + ")"
              + (stale > 0 ? ", " + juce::String (stale) + " stale note-ons dropped" : juce::String())
              + (queue.getNumDropped() > 0 ? ", queue drops so far " + juce::String (static_cast<int> (queue.getNumDropped())) : juce::String()));
+    }
+
+    if (streamCopy != nullptr && streamCopy->isOpen())
+    {
+        auto& reader = streamCopy->getReader();
+        const auto copyPeak = reader.getAndResetPeak();
+        const auto underruns = reader.getAndResetUnderruns();
+        const auto resyncs = reader.getAndResetResyncs();
+
+        if (copyPeak > 0.0f || peak > 0.0f || underruns > 0 || resyncs > 0)
+        {
+            log ("stream copy last 1 s: " + juce::String (streamCopy->isFlowing() ? "flowing" : "NOT flowing")
+                 + ", output peak " + juce::String (juce::Decibels::gainToDecibels (copyPeak, -120.0f), 1) + " dBFS ("
+                 + juce::String (copyPeak, 4) + "), buffered " + juce::String (reader.getFillMs(), 1) + " ms"
+                 + ", drift correction " + juce::String (reader.getCorrection() * 1.0e6, 0) + " ppm"
+                 + (underruns > 0 ? ", " + juce::String (underruns) + " underruns" : juce::String())
+                 + (resyncs > 0 ? ", " + juce::String (resyncs) + " resyncs" : juce::String())
+                 + (streamCopy->getBuffer().getNumDroppedFrames() > 0
+                        ? ", overflow drops so far " + juce::String (static_cast<juce::int64> (streamCopy->getBuffer().getNumDroppedFrames()))
+                        : juce::String()));
+        }
     }
 }
 } // namespace glitter::audio

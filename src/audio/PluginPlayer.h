@@ -3,6 +3,7 @@
 #include <juce_audio_devices/juce_audio_devices.h>
 #include <juce_audio_processors/juce_audio_processors.h>
 
+#include "audio/StreamCopyBuffer.h"
 #include "core/NoteEventQueue.h"
 
 #include <atomic>
@@ -28,6 +29,11 @@ public:
     /** Message thread, callback not registered. nullptr = silence (events still drained). */
     void setPlugin (juce::AudioPluginInstance* newPlugin);
     juce::AudioPluginInstance* getPlugin() const noexcept   { return plugin; }
+
+    /** Stream copy (A-005): when set, every block's device output (first two channels) is
+        also written into this ring buffer; nullptr = off (one atomic load per block). The
+        buffer must outlive any block that may still be using it. Any thread. */
+    void setStreamCopyBuffer (StreamCopyBuffer* target) noexcept    { streamCopy.store (target, std::memory_order_release); }
 
     // Metering / debug, any thread.
     float getAndResetPeak() noexcept                    { return peak.exchange (0.0f, std::memory_order_relaxed); }
@@ -61,12 +67,16 @@ private:
     bool prepared = false;
     bool needsReset = false;            // send all-notes-off + pedal up on the next block
 
+    std::atomic<StreamCopyBuffer*> streamCopy { nullptr };
+    double sampleRate = 0.0;
+
     std::atomic<float> peak { 0.0f };
     std::atomic<int> midiEvents { 0 };
     std::atomic<int> staleEvents { 0 };
 
     void fillMidi (int numSamples) noexcept;
     void discardQueue() noexcept;
+    void writeStreamCopy (float* const* outputs, int numOutputs, int numSamples) noexcept;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginPlayer)
 };

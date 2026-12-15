@@ -19,7 +19,7 @@ void PluginPlayer::setPlugin (juce::AudioPluginInstance* newPlugin)
 
 void PluginPlayer::audioDeviceAboutToStart (juce::AudioIODevice* device)
 {
-    const auto sampleRate = device->getCurrentSampleRate();
+    sampleRate = device->getCurrentSampleRate();
     preparedBlockSize = juce::jmax (1, device->getCurrentBufferSizeSamples());
 
     if (plugin != nullptr)
@@ -107,6 +107,7 @@ void PluginPlayer::audioDeviceIOCallbackWithContext (const float* const* /*input
     if (plugin == nullptr || ! prepared || plugin->isSuspended())
     {
         discardQueue();
+        writeStreamCopy (outputChannelData, numOutputChannels, numSamples); // keeps the copy's clock going
         return;
     }
 
@@ -145,9 +146,29 @@ void PluginPlayer::audioDeviceIOCallbackWithContext (const float* const* /*input
         }
     }
 
+    writeStreamCopy (outputChannelData, numOutputChannels, numSamples);
+
     auto previous = peak.load (std::memory_order_relaxed);
     while (blockPeak > previous && ! peak.compare_exchange_weak (previous, blockPeak, std::memory_order_relaxed))
     {
     }
+}
+
+void PluginPlayer::writeStreamCopy (float* const* outputs, int numOutputs, int numSamples) noexcept
+{
+    auto* copy = streamCopy.load (std::memory_order_acquire);
+
+    if (copy == nullptr || sampleRate <= 0.0)
+        return;
+
+    copy->setSourceFormat (sampleRate, numSamples);
+
+    const float* left = numOutputs > 0 ? outputs[0] : nullptr;
+    const float* right = numOutputs > 1 ? outputs[1] : nullptr;
+
+    if (left == nullptr)
+        copy->writeSilence (numSamples);
+    else
+        copy->write (left, right, numSamples);
 }
 } // namespace glitter::audio
