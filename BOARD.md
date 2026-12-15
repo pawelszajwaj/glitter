@@ -55,6 +55,7 @@
 | A-002 | Scan VST3s, load a plugin, feed it MIDI | done | lane-a-audio | A-001 |
 | A-003 | Plugin editor window + plugin state save/restore | done | lane-a-audio | A-002 |
 | A-004 | Listen-only mode (audio engine fully off) | done | lane-a-audio | A-001 |
+| A-005 | Stream copy: second audio output for Discord/OBS | todo | — | A-002 |
 
 - **A-001** *Done when:* Focusrite USB ASIO selectable, buffer size choosable, choice survives
   restart.
@@ -63,6 +64,14 @@
   on next launch.
 - **A-004** *Done when:* with listen-only on, Glitter opens no audio device and Addictive Keys
   standalone can play at the same time.
+- **A-005** — ASIO bypasses the Windows audio engine, so Discord/OBS can't capture
+  Glitter's sound (the Scarlett 2i2 3rd gen has no loopback). Keep playing to the user over
+  ASIO (low latency) and also send a copy of the plugin output to a normal Windows output
+  (WASAPI: default device or a virtual cable) for streaming. A setting to turn it on and pick
+  the device; nothing changes when off; no locks/allocation on the audio thread (lock-free
+  ring buffer between the two devices, drift handled without clicks).
+  *Done when:* with it on, Discord screen share / OBS picks up the piano while the user still
+  hears it over ASIO with unchanged latency.
 
 ### Lane B — Visuals (`src/render`)
 
