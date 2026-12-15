@@ -4,6 +4,8 @@ set(GLITTER_RENDER_SOURCES
     src/render/KeyboardLayout.cpp
     src/render/NoteTrailLayer.cpp
     src/render/NoteTrailTracker.cpp
+    src/render/ParticleLayer.cpp
+    src/render/ParticleSystem.cpp
     src/render/QuadBatch.cpp
     src/render/Renderer.cpp
     src/render/RenderSettings.h)
@@ -11,4 +13,6 @@ set(GLITTER_RENDER_SOURCES
 # Logic-only render code (no GL / juce_graphics) and its tests, built into GlitterTests.
 set(GLITTER_RENDER_TEST_SOURCES
     src/render/NoteTrailTracker.cpp
-    tests/NoteTrailTrackerTests.cpp)
+    src/render/ParticleSystem.cpp
+    tests/NoteTrailTrackerTests.cpp
+    tests/ParticleSystemTests.cpp)

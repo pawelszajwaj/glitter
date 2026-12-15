@@ -17,5 +17,8 @@ struct RenderSettings
 
     /** How fast notes rise from the keys, in logical pixels per second. */
     float noteSpeed = 190.0f;
+
+    /** Spark amount: 0 = none, 1 = normal, up to 2 = lots. */
+    float particleAmount = 1.0f;
 };
 } // namespace glitter::render

@@ -2,6 +2,7 @@
 
 #include "KeyboardLayer.h"
 #include "NoteTrailLayer.h"
+#include "ParticleLayer.h"
 #include "core/NoteEventQueue.h"
 
 namespace glitter::render
@@ -19,7 +20,14 @@ Renderer::Renderer (NoteEventQueue& q)
     : queue (q)
 {
     layers.push_back (std::make_unique<NoteTrailLayer>());
+    layers.push_back (std::make_unique<ParticleLayer>());
     layers.push_back (std::make_unique<KeyboardLayer>());
+
+   #if JUCE_DEBUG
+    // Debug aid for measuring without touching the keyboard: GLITTER_VSYNC=0 starts uncapped.
+    if (juce::SystemStats::getEnvironmentVariable ("GLITTER_VSYNC", {}) == "0")
+        pendingSettings.vsync = false;
+   #endif
 
     context.setRenderer (this);
     context.setPreferredVersion ({ 3, 2 });

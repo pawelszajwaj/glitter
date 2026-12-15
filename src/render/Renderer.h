@@ -30,7 +30,8 @@ namespace glitter::render
     the real time since the previous frame (FrameContext::deltaTime), never a frame count.
 
     attachTo()/detach() on the message thread. Detach before the queue is destroyed.
-    Debug builds: F8 toggles VSync (only while Glitter is the foreground app).
+    Debug builds: F8 toggles VSync (only while Glitter is the foreground app); the
+    environment variable GLITTER_VSYNC=0 starts with VSync off.
 */
 class Renderer final : private juce::OpenGLRenderer,
                        private juce::Timer
