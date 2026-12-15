@@ -33,6 +33,17 @@ A new coordinator reads `docs/HANDOFF.md` after the files above.
   is checked. Say exactly what you verified and what you couldn't (e.g. "no piano attached,
   tested with --demo only").
 
+## Testing on the user's desktop
+
+- **No computer use.** Don't request or use desktop control (`mcp__computer-use__*`): no
+  clicking or typing in apps, no taking over the screen. The user does not want this.
+- Check the app yourself without it: logs, unit tests, and screenshots of Glitter's own
+  window (PowerShell `CopyFromScreen` on its window rect). Drive Glitter with command-line
+  flags or window messages sent to Glitter's own window only — never SendKeys or keystrokes
+  that could land in another app.
+- Close every Glitter you start. If something can only be checked by a person (sound,
+  how a preset looks), say so in your report instead.
+
 ## Final report format
 
 ```
