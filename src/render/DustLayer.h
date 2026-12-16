@@ -25,6 +25,8 @@ namespace glitter::render
       curl   0–3 (1)          slow swirl;  sway 0–3 (0.5) side-to-side wave
       twinkle 0–1 (0.5)       sparkle;  brightness 0–3 (1)
       heldColumn (off)        a faint column of dust above a held note
+      react 0–2 (0)           V-013: follows FrameContext::loudness: less, dimmer dust in quiet
+                              passages, more and brighter in loud ones (0 = steady)
 */
 class DustLayer final : public RenderLayer
 {
@@ -40,7 +42,7 @@ public:
 
 private:
     float amount = 1.0f, size = 1.0f, life = 3.0f, rise = 50.0f, curl = 1.0f, sway = 0.5f,
-          twinkle = 0.5f, brightness = 1.0f;
+          twinkle = 0.5f, brightness = 1.0f, react = 0.0f;
     bool heldColumn = false;
 
     std::unique_ptr<DustField> field = std::make_unique<DustField>();   // ~230 KB: on the heap, once

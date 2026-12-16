@@ -5,6 +5,7 @@
 #include "core/KeyboardState.h"
 #include "BloomEffect.h"
 #include "DriftClock.h"
+#include "DynamicsFollower.h"
 #include "FrameAllocationCounter.h"
 #include "KeyboardLayout.h"
 #include "QuadBatch.h"
@@ -127,6 +128,8 @@ private:
     void freeRetiredSetup();
     void updateNoteColours() noexcept;
     void updateDrift (double deltaTime) noexcept;
+    void updateDynamics (double deltaTime) noexcept;
+    void logDynamics (double now);
     Rgba getRestingColour() const noexcept;
     void updateLayout (float width, float height, float scale);
     void drawLayers (const LayerStack&, const FrameContext&);
@@ -160,6 +163,8 @@ private:
     DriftClock driftClock;            // V-009
     Rgba driftColour;                 // FrameContext::driftColour
     bool driftColouring = false;      // noteColours hold drift strike colours
+    float struckVelocity = 0.0f;      // sum of this frame's strike velocities (updateDrift)
+    DynamicsFollower dynamics;        // V-013: FrameContext::loudness / pedal
     KeyboardState keyboard;
     KeyboardLayout layout;
     QuadBatch quads;
@@ -179,6 +184,8 @@ private:
     FrameAllocationCounter allocationCounter;
     double allocationReportStart = 0.0;
     int allocationReportFrames = 0;
+    bool logDynamicsEnabled = false;   // GLITTER_LOG_DYNAMICS=1: loudness to the log every second
+    double dynamicsLogStart = 0.0;
    #endif
 
     std::atomic<float> framesPerSecond { 0.0f };

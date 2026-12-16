@@ -32,6 +32,9 @@ Renderer::Renderer (NoteEventQueue& q)
 
     if (themeName.isNotEmpty())
         pendingSettings.theme = Theme::getBuiltInTheme (themeName);
+
+    // GLITTER_LOG_DYNAMICS=1 logs the dynamics follower (V-013) every second.
+    logDynamicsEnabled = juce::SystemStats::getEnvironmentVariable ("GLITTER_LOG_DYNAMICS", {}) == "1";
    #endif
 
     context.setRenderer (this);
@@ -302,6 +305,7 @@ void Renderer::renderOpenGL()
     keyboard.drain (queue);
 
     updateDrift (deltaTime);   // V-009: drift clock, strike colours
+    updateDynamics (deltaTime);   // V-013: loudness + pedal for the layers
 
     if (settings.theme.isVelocityDependent())
         updateNoteColours();   // velocity colouring (V-002): follows each key's latest strike
@@ -323,7 +327,8 @@ void Renderer::renderOpenGL()
     quads.setViewSize (width, height);
 
     const FrameContext frame { keyboard, layout, quads, { 0.0f, 0.0f, width, height }, scale, now, deltaTime,
-                               settings, noteColours, driftColour };
+                               settings, noteColours, driftColour,
+                               dynamics.getLoudness(), dynamics.getPedal() };
     const auto& theme = settings.theme;
     const auto& bg = theme.backgroundBottom;
     const bool useBloom = settings.bloom && settings.bloomAmount > 0.0f && bloom.isReady()
@@ -344,7 +349,11 @@ void Renderer::renderOpenGL()
 
     if (useBloom)
     {
-        bloom.finish ((GLuint) targetFramebuffer, theme.bloomIntensity * juce::jlimit (0.0f, 2.0f, settings.bloomAmount),
+        // V-013: with bloomReact, quiet passages glow less and loud ones more (x0.5–1.5).
+        const float react = juce::jlimit (0.0f, 1.0f, settings.bloomReact);
+        const float swell = 1.0f + react * (dynamics.getLoudness() - 0.5f);
+        bloom.finish ((GLuint) targetFramebuffer,
+                      theme.bloomIntensity * juce::jlimit (0.0f, 2.0f, settings.bloomAmount) * swell,
                       theme.bloomThreshold, juce::jlimit (0.0f, RenderSettings::maxBloomRadius, settings.bloomRadius),
                       juce::jlimit (0.0f, 1.0f, settings.bloomCompression));
         glViewport (viewport[0], viewport[1], viewport[2], viewport[3]);
@@ -363,6 +372,7 @@ void Renderer::renderOpenGL()
    #if JUCE_DEBUG
     allocationCounter.endFrame();
     reportAllocations (now);
+    logDynamics (now);
    #endif
 }
 
@@ -503,8 +513,9 @@ void Renderer::updateNoteColours() noexcept
 
 void Renderer::updateDrift (double deltaTime) noexcept
 {
-    // New strikes since the last frame (any colouring: they also drive the drift speed).
-    float struckVelocity = 0.0f;
+    // New strikes since the last frame (any colouring: they also drive the drift speed and
+    // the dynamics follower).
+    struckVelocity = 0.0f;
 
     for (size_t n = 0; n < seenPressCount.size(); ++n)
     {
@@ -530,6 +541,43 @@ void Renderer::updateDrift (double deltaTime) noexcept
     for (size_t n = 0; n < noteColours.size(); ++n)
         if (struckThisFrame[n] || keyboard.getKey ((int) n).pressCount == 0)
             noteColours[n] = driftColour;
+}
+
+void Renderer::updateDynamics (double deltaTime) noexcept
+{
+    float soundingVelocity = 0.0f;
+
+    for (int n = 0; n < KeyboardLayout::numNotes; ++n)
+    {
+        const auto& key = keyboard.getKey (n);
+
+        if (key.isSounding())
+            soundingVelocity += key.velocity;
+    }
+
+    dynamics.update (deltaTime, struckVelocity, soundingVelocity, keyboard.isPedalDown());
+}
+
+void Renderer::logDynamics (double now)
+{
+   #if JUCE_DEBUG
+    if (! logDynamicsEnabled)
+        return;
+
+    if (dynamicsLogStart == 0.0)
+        dynamicsLogStart = now;
+
+    if (now - dynamicsLogStart < 1.0)
+        return;
+
+    dynamicsLogStart = now;
+    juce::Logger::writeToLog ("Renderer: dynamics loudness " + juce::String (dynamics.getLoudness(), 2)
+                              + " (target " + juce::String (dynamics.getTarget(), 2) + "), pedal "
+                              + juce::String (dynamics.getPedal(), 2) + ", sounding "
+                              + juce::String (keyboard.getNumSounding()));
+   #else
+    juce::ignoreUnused (now);
+   #endif
 }
 
 void Renderer::updateLayout (float width, float height, float scale)

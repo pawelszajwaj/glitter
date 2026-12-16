@@ -69,6 +69,10 @@ struct RenderSettings
         (the scene is drawn in floating point there). */
     float bloomCompression = 0.0f;
 
+    /** Glow follows the music (V-013), 0–1: 0 = steady (as before); 1 = the glow dims in quiet
+        passages and swells in loud ones (strength × 0.5–1.5, from FrameContext::loudness). */
+    float bloomReact = 0.0f;
+
     static constexpr float maxBloomRadius = 2.0f;
 
     /** Colours. See Theme::getBuiltInThemes(). */

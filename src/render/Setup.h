@@ -50,6 +50,7 @@ struct Setup
     float bloomAmount = RenderSettings().bloomAmount;
     float bloomRadius = RenderSettings().bloomRadius;             // V-008
     float bloomCompression = RenderSettings().bloomCompression;   // V-008
+    float bloomReact = RenderSettings().bloomReact;               // V-013
 
     Theme theme = Theme::midnight();
 

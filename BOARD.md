@@ -187,7 +187,7 @@ built-in order range **500s**. Old setups must look unchanged with default param
 | V-010 | `glassNotes` layer | todo | — | V-007 |
 | V-011 | `dust` layer | done | v-011-worker | — |
 | V-012 | Keyboard rim + soft key glow | todo | — | V-007, V-009 |
-| V-013 | Dynamics follower (smoothed loudness + pedal for layers) | todo | coordinator | — |
+| V-013 | Dynamics follower (smoothed loudness + pedal for layers) | review | coordinator | — |
 | V-014 | Calm setups: Moonlit, Candlelight, Tidepool, Quartz, Long Evening (+ Paper Lantern) | todo | — | V-008..V-013 |
 | V-015 | *(optional)* Tone down Fire | todo | — | V-008 |
 | V-016 | *(deferred)* Shaded keyboard, option B | blocked | — | user says go |

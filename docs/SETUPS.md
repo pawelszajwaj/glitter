@@ -96,6 +96,7 @@ isn't a JSON object is logged and skipped. A setup without `name` is named after
   "bloomAmount": 1.6,            // 0–2, default 1
   "bloomRadius": 1,              // V-008: 0–2, default 1 (glow size)
   "bloomCompression": 0,         // V-008: 0–1, default 0; 1 = stacked light keeps its hue, never white
+  "bloomReact": 0,               // V-013: 0–1, default 0; 1 = glow x0.5 when quiet .. x1.5 when loud
   "theme": { "base": "Dusk", "backgroundTop": "#120404" },
   "layers": [
     { "type": "background", "params": { "style": "flat", "tint": "#ff9a70" } },
@@ -146,7 +147,7 @@ Layer types so far:
 | `lightning` | V-004: `threshold` 0–1, `flash` 0–2, `forks` 0–6, `width` 0.3–3, `jagged` 0.05–0.6, `colour`, `noteColour` 0–1, `ambient` 0–2, `top` 0–0.8 |
 | `fog` | V-004, put after the trails: `density` 0–2, `height` 0.2–1, `speed` 0–3, `wind` -2–2, `colour`, `light` 0–3, `push` 0–3 |
 | `motes` | V-004: `density` 0–3, `stir` 0–3, `size` 0.3–3, `speed` 0–3, `rise` -1–2, `colour`, `glow` 0–2 |
-| `dust` | V-011: fine lingering glitter: `amount` 0–3 (1), `size` 0.3–3 (1, multiplier: grains ≈ 1–3 px), `life` 0.5–8 s (3), `rise` 0–150 px/s (50), `curl` 0–3 (1), `sway` 0–3 (0.5), `twinkle` 0–1 (0.5), `brightness` 0–3 (1), `heldColumn` (false). Colour from the note's strike; pedal → life × 1.5; also scaled by `particleAmount` |
+| `dust` | V-011: fine lingering glitter: `amount` 0–3 (1), `size` 0.3–3 (1, multiplier: grains ≈ 1–3 px), `life` 0.5–8 s (3), `rise` 0–150 px/s (50), `curl` 0–3 (1), `sway` 0–3 (0.5), `twinkle` 0–1 (0.5), `brightness` 0–3 (1), `heldColumn` (false); V-013: `react` 0–2 (0, follows the music: react 1 = x0.4 quiet .. x1.6 loud, amount and brightness). Colour from the note's strike; pedal → life × 1.5; also scaled by `particleAmount` |
 
 **The keyboard** is always drawn (sharp, between the scene and the overlay layers), so the
 `keyboard` entry is special: at most one counts, its place in the list doesn't matter,
@@ -160,6 +161,11 @@ without one gets the defaults, i.e. the original keyboard. Key colours come from
 unreadable file is logged (`Background: picture ...`) and the colours show instead. Being a
 scene layer, bright parts of the picture glow with bloom on; lower `imageOpacity` or the
 theme's `bloomThreshold` if that is too much.
+
+**Following the music (V-013):** every layer gets `FrameContext::loudness` (0 silent – 1 loud,
+dense playing; rises in ~1 s, fades over ~1–3 s) and `FrameContext::pedal` (0–1, eased) from
+`DynamicsFollower`. Give a layer a `react` param (default 0 = unchanged) to use them. Debug:
+`GLITTER_LOG_DYNAMICS=1` logs the values every second.
 
 ## Adding a layer type
 

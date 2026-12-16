@@ -10,6 +10,12 @@ namespace glitter::render
 {
 namespace
 {
+/** V-013: how much the music scales dust amount and brightness. react 1: quiet x0.4, loud x1.6. */
+float musicFactor (float react, float loudness) noexcept
+{
+    return juce::jmax (0.1f, 1.0f + react * (1.2f * loudness - 0.6f));
+}
+
 const LayerRegistration registration { LayerType::of<DustLayer> ("dust", "Dust (fine glitter)") };
 
 constexpr float lighten = 0.3f;        // mix the note colour this much towards white
@@ -34,7 +40,8 @@ ParamSpecs DustLayer::getParamSpecs()
              ParamSpec::number ("sway", "Side-to-side wave", 0.5f, 0.0f, 3.0f),
              ParamSpec::number ("twinkle", "Twinkle", 0.5f, 0.0f, 1.0f),
              ParamSpec::number ("brightness", "Brightness", 1.0f, 0.0f, 3.0f),
-             ParamSpec::toggle ("heldColumn", "Column of dust above held notes", false) };
+             ParamSpec::toggle ("heldColumn", "Column of dust above held notes", false),
+             ParamSpec::number ("react", "Follows the music (0 = steady)", 0.0f, 0.0f, 2.0f) };
 }
 
 void DustLayer::applyParams (const LayerParams& p)
@@ -48,6 +55,7 @@ void DustLayer::applyParams (const LayerParams& p)
     twinkle = p.getNumber ("twinkle", 0.5f);
     brightness = p.getNumber ("brightness", 1.0f);
     heldColumn = p.getToggle ("heldColumn", false);
+    react = p.getNumber ("react", 0.0f);
 }
 
 void DustLayer::contextCreated (juce::OpenGLContext& context)   { sprites.create (context); }
@@ -73,6 +81,7 @@ void DustLayer::render (const FrameContext& frame)
     field->update (dt, frame.time, motion, frame.view.getY() - 10.0f * s);
 
     const float t = (float) std::fmod (frame.time, 10000.0);
+    const float music = musicFactor (react, frame.loudness);
 
     for (const auto& m : *field)
     {
@@ -85,7 +94,7 @@ void DustLayer::render (const FrameContext& frame)
         const float w = 0.5f + 0.5f * DustField::fastSin (t * (2.0f + 3.5f * m.phase) + m.phase * 40.0f);
         const float w2 = w * w;
         const float sparkle = (1.0f - twinkle) + twinkle * (0.35f + 1.6f * w2 * w2 * w2);
-        const float alpha = juce::jmin (1.0f, m.brightness * brightness * fade * sparkle);
+        const float alpha = juce::jmin (1.0f, m.brightness * brightness * music * fade * sparkle);
 
         if (alpha <= 0.002f)
             continue;
@@ -104,6 +113,7 @@ void DustLayer::emit (const FrameContext& frame)
     const float dt = (float) frame.deltaTime;
     // Thinned out as the pool fills, so even at the maximum the dust never stops abruptly.
     const float overall = amount * juce::jlimit (0.0f, 2.0f, frame.settings.particleAmount)
+                          * musicFactor (react, frame.loudness)
                           * (1.0f - field->getCrowding());
     const bool visible = ! layout.getBounds().isEmpty() && overall > 0.0f;
     const float top = layout.getBounds().getY();

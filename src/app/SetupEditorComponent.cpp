@@ -409,6 +409,9 @@ void SetupEditorComponent::rebuild()
     addRow (ParamSpec::number ("bloomCompression", "Keep colour in bright light (0 = can turn white)", 0.0f, 0.0f, 1.0f),
             "look.bloomCompression", render::json::fromFloat (working.bloomCompression), 0,
             [this] (const juce::var& v) { working.bloomCompression = (float) v; });
+    addRow (ParamSpec::number ("bloomReact", "Glow follows the music (0 = steady)", 0.0f, 0.0f, 1.0f),
+            "look.bloomReact", render::json::fromFloat (working.bloomReact), 0,
+            [this] (const juce::var& v) { working.bloomReact = (float) v; });
 
     // Colours ----------------------------------------------------------------
     body->add (makeHeading ("Colours"), 14);

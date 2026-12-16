@@ -33,6 +33,9 @@ struct FrameContext
     Rgba driftColour;                 // V-009: the theme's current colour, for things that belong to no
                                       // one note (keyboard rim, dust, haze): with drift colouring the
                                       // drift colour now; otherwise the colour of the middle visible key
+    float loudness;                   // V-013: how loud the playing is, smoothed, 0 (silent) – 1 (loud,
+                                      // dense); rises in ~1 s, fades over ~1–3 s (DynamicsFollower)
+    float pedal;                      // V-013: sustain pedal eased over ~0.25 s, 0 = up, 1 = down
 };
 
 /** One visual layer (background, note trails, particles, keyboard, ...).
