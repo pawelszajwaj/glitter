@@ -62,6 +62,10 @@ starts a fresh coordinator session that begins by reading this file.
   strike), V-012 keyboard rim + `keyGlowStyle` glow. Combined Night-Prelude-like `--demo` at
   60 fps / 0 steady allocs. **Next:** V-017 Night Prelude (all pieces now exist; mostly tuning
   against the reference frames, then a built-in setup), then V-014 calm setups (500s range).
+- **V-017 merged** (2026-12-17): built-in "Night Prelude" (calm 500s, `CalmSetups.cpp`; V-014's
+  setups go in the same file). Gaps → **V-018** on the board (glassNotes no-fade, pedal param,
+  velocity toggle), not started: the user paused (usage limit). **Next:** V-018, then V-014.
+  Old worktrees/branches (lanes, V-0xx, integration-*) can be cleaned up when the user agrees.
 - **Done:** visual direction study with the user, session
   `local_0b4bd73e-3334-41d7-92a9-27b8ab62cc99` ("Visual direction study (with the user)"),
   branch `claude/visual-direction-study-0266f9` (**reported done**: commits f0cc8ea, 3b8038e,

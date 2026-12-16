@@ -191,7 +191,8 @@ built-in order range **500s**. Old setups must look unchanged with default param
 | V-014 | Calm setups: Moonlit, Candlelight, Tidepool, Quartz, Long Evening (+ Paper Lantern) | todo | — | V-008..V-013 |
 | V-015 | *(optional)* Tone down Fire | todo | — | V-008 |
 | V-016 | *(deferred)* Shaded keyboard, option B | blocked | — | user says go |
-| V-017 | Night Prelude experiment (Prelude No. 24 look) | in progress | v-017-worker | V-008..V-012 |
+| V-017 | Night Prelude experiment (Prelude No. 24 look) | done | v-017-worker | V-008..V-012 |
+| V-018 | glassNotes follow-up for Night Prelude: `noFade`, own pedal param, velocity toggle; retune Night Prelude | todo | — | V-017 |
 
 - **File ownership for the first round** (to keep merges clean):
   - **V-008 + V-009** (one worker): `BloomEffect.*`, `Theme.*`, `Renderer.*`, `RenderLayer.h`
@@ -211,6 +212,15 @@ built-in order range **500s**. Old setups must look unchanged with default param
   files), its `sources.cmake` lines; may read `NoteTrailTracker` but not change it. Each glass
   note keeps its own strike colour (fixes the re-strike recolouring). **V-012** owns
   `KeyboardLayer.*`. Both read `FrameContext::driftColour`, `loudness`, `pedal` (V-013).
+- **V-017 result** (built-in "Night Prelude", order 500, `src/render/CalmSetups.cpp`): matched
+  black screen, pill size/corner, halo, drift, keyboard rim, speed; close: key height (20.5 % vs
+  ~26 %, not settable per setup), dust density, lit-key strength. Measured pill middle ≈ 80 % of
+  rim brightness (not 35–45 % as the doc guessed). **V-018** (in `GlassNotesLayer.*`):
+  1. `noFade` — released notes keep full brightness until they leave the top (large gap);
+  2. a glassNotes pedal param so a setup decides pedal dimming (today the app-wide pedal
+     display draws pedal-held parts at 60 %);
+  3. optional toggle to stop velocity changing pill width/brightness.
+  Then set them in Night Prelude. Side-by-side evidence: session notes folder `v-017/`.
 - Falling notes: parked until MIDI file playback exists (not planned).
 
 ---
