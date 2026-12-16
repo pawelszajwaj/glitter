@@ -19,6 +19,8 @@ set(GLITTER_RENDER_SOURCES
     src/render/CloudLayer.cpp
     src/render/FogLayer.cpp
     src/render/FrameAllocationCounter.cpp
+    src/render/GlassNoteShape.cpp       # V-010
+    src/render/GlassNotesLayer.cpp      # V-010
     src/render/JsonValues.cpp
     src/render/KeyboardLayer.cpp
     src/render/KeyboardLayout.cpp
@@ -43,6 +45,7 @@ set(GLITTER_RENDER_SOURCES
     src/render/SnowCover.cpp
     src/render/SnowLayer.cpp
     src/render/SpriteBatch.cpp
+    src/render/StrikeColours.cpp        # V-010
     src/render/Theme.cpp
     src/render/WeatherActivity.cpp
     src/render/WeatherInput.cpp
@@ -58,6 +61,7 @@ set(GLITTER_RENDER_TEST_SOURCES
     src/render/DynamicsFollower.cpp     # V-013
     src/render/ElementParticles.cpp
     src/render/ElementSetups.cpp
+    src/render/GlassNoteShape.cpp       # V-010
     src/render/JsonValues.cpp
     src/render/LayerParams.cpp
     src/render/LayerRegistry.cpp
@@ -67,6 +71,7 @@ set(GLITTER_RENDER_TEST_SOURCES
     src/render/Setup.cpp
     src/render/SetupLibrary.cpp
     src/render/SnowCover.cpp
+    src/render/StrikeColours.cpp        # V-010
     src/render/Theme.cpp
     tests/ElementTests.cpp
     src/render/WeatherActivity.cpp
@@ -76,6 +81,7 @@ set(GLITTER_RENDER_TEST_SOURCES
     tests/DriftColouringTests.cpp   # V-008, V-009
     tests/DustFieldTests.cpp      # V-011
     tests/DynamicsFollowerTests.cpp   # V-013
+    tests/GlassNotesTests.cpp     # V-010
     tests/ParticleSystemTests.cpp
     tests/SetupEditingTests.cpp   # V-006
     tests/SetupTests.cpp
