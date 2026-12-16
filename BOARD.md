@@ -56,7 +56,7 @@
 | A-003 | Plugin editor window + plugin state save/restore | done | lane-a-audio | A-002 |
 | A-004 | Listen-only mode (audio engine fully off) | done | lane-a-audio | A-001 |
 | A-005 | Stream copy: second audio output for Discord/OBS | done | a-005-worker | A-002 |
-| A-006 | Plugin folders: pick any VST3 instrument (VST3 only) | in progress | a-006-worker | A-002 |
+| A-006 | Plugin folders: pick any VST3 instrument (VST3 only) | done | a-006-worker | A-002 |
 
 - **A-001** *Done when:* Focusrite USB ASIO selectable, buffer size choosable, choice survives
   restart.
@@ -132,11 +132,11 @@ and the colours. The user wants many built-in setups *and* full customization.
 | ID | Task | Status | Owner | Needs |
 |---|---|---|---|---|
 | V-001 | Setup system: preset format, load/save, switch live | done | v-001-worker | Phase 1 merged |
-| V-002 | Colour setups | in progress | v-002-worker | V-001 |
-| V-003 | Element setups | in progress | v-003-worker | V-001 |
-| V-004 | Weather setups | in progress | v-004-worker | V-001 |
+| V-002 | Colour setups | done | v-002-worker | V-001 |
+| V-003 | Element setups | done | v-003-worker | V-001 |
+| V-004 | Weather setups | done | v-004-worker | V-001 |
 | V-005 | Special setups (mosaic, …) | todo | — | V-001 |
-| V-006 | Customization UI (edit, duplicate, save your own) | in progress | v-006-worker | V-001, C-002 |
+| V-006 | Customization UI (edit, duplicate, save your own) | done | v-006-worker | V-001, C-002 |
 
 - **V-001** — `render::Setup`: layer list + per-layer parameters + `Theme`, stored as JSON
   (built-ins compiled in, user setups in `%APPDATA%\Glitter\setups\`). Switch setups while

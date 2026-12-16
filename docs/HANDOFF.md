@@ -29,6 +29,19 @@ starts a fresh coordinator session that begins by reading this file.
   WASAPI output for Discord/OBS (ASIO unchanged, ~32 ms extra on the copy, drift-corrected
   resampler); its branch also fixed the empty Audio settings page (my Phase 1 wiring gave the
   component no size). Not verified: Discord/OBS capture, virtual cable, sound by ear.
+- **Phase 3 batch merged (2026-12-16, branch `integration-phase3`, 5d423eb):** V-006 editor
+  (Ctrl+E / Settings → Visuals → Edit setup; colour wheel; keyboard, particles, background
+  image + opacity as setup params; `--editor-script` test flag), V-002 colours (17 setups,
+  rainbow/velocity/pitchClass colouring; velocity patch applied in `Renderer`), V-003
+  elements (7 setups, 4 layer types), V-004 weather (5 setups, 8 layer types), A-006 VST3
+  plugin folders (incl. `D:\Music\VST`; VST2 not wanted). 31 built-ins, all cycled with F6 at
+  60 fps / 0 steady allocs. First switch to an element setup can stall ~0.3 s once (driver
+  shader compile), later 2–12 ms. Debug `GLITTER_INSTANCE=<name>` allows parallel instances.
+- **Incident:** the user's `%APPDATA%\Glitter\audio.xml` was found with plugin Magical 8bit
+  and stream-copy gain 0.07 (Addictive Keys state lost); restored from A-006's backup. Not
+  reproducible with the combined build; cause unknown (possibly the user's own copy). Workers
+  must back up and restore user settings files they touch.
+- **Next:** user judges the looks; V-005 special (mosaic) not started; P-001..P-003 open.
 - **Next: V-002..V-005 in parallel**; confirm element/weather lists with the user
   first. Old lane worktrees/branches can be cleaned up once the user agrees.
 
