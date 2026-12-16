@@ -41,6 +41,16 @@ starts a fresh coordinator session that begins by reading this file.
   and stream-copy gain 0.07 (Addictive Keys state lost); restored from A-006's backup. Not
   reproducible with the combined build; cause unknown (possibly the user's own copy). Workers
   must back up and restore user settings files they touch.
+- **Running:** visual direction study with the user, session
+  `local_0b4bd73e-3334-41d7-92a9-27b8ab62cc99` ("Visual direction study (with the user)"),
+  branch `visual-direction-study`. It studies https://www.seemusicapp.com/blog videos (Chopin
+  Études Op. 10/25, Sea Life, Debussy, Beethoven, Chopin Prelude No. 24), talks with the user,
+  and writes `docs/VISUAL-DIRECTION.md` + a task list (calm/elegant setups, smoother layers,
+  **realistic keyboard**, and one experiment recreating a single video's look as closely as
+  possible). When it reports: read the doc, merge it, put its tasks on the board, start workers.
+- **User decision (2026-12-16):** strong inspiration from SeeMusic and other visualizers is OK,
+  even a very similar look; no copied files (images, logos, code) or product names. The user
+  finds the current presets busy and wants smooth, restrained, beautiful visuals.
 - **Next:** user judges the looks; V-005 special (mosaic) not started; P-001..P-003 open.
 - **Next: V-002..V-005 in parallel**; confirm element/weather lists with the user
   first. Old lane worktrees/branches can be cleaned up once the user agrees.
