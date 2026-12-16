@@ -43,7 +43,10 @@ starts a fresh coordinator session that begins by reading this file.
   must back up and restore user settings files they touch.
 - **Running:** visual direction study with the user, session
   `local_0b4bd73e-3334-41d7-92a9-27b8ab62cc99` ("Visual direction study (with the user)"),
-  branch `visual-direction-study`. It studies https://www.seemusicapp.com/blog videos (Chopin
+  branch `claude/visual-direction-study-0266f9` (**reported done**: commits f0cc8ea, 3b8038e,
+  doc only). Proposed tasks V-007..V-017 (V-017 = "Night Prelude", recreating the Chopin
+  Prelude No. 24 look); calm family order range 500s; V-013 may need a `FrameContext`/core
+  change; keyboard realism on hold; falling notes parked. It studies https://www.seemusicapp.com/blog videos (Chopin
   Études Op. 10/25, Sea Life, Debussy, Beethoven, Chopin Prelude No. 24), talks with the user,
   and writes `docs/VISUAL-DIRECTION.md` + a task list (calm/elegant setups, smoother layers,
   **realistic keyboard**, and one experiment recreating a single video's look as closely as
