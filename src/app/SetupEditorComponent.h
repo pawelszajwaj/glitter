@@ -15,9 +15,10 @@ class MainComponent;
 
 /** V-006: the setup editor. Edits a working copy of the setup on screen:
 
-    - General: note speed, spark amount, glow on/off and amount.
-    - Colours: every Theme colour (each a swatch that opens a colour wheel), note colouring,
-      split note, glow threshold / strength.
+    - General: note speed, spark amount, glow on/off, amount, size and colour keeping (V-008).
+    - Colours: every Theme colour (each a swatch that opens a colour wheel), note colouring
+      (every mode, drift included), split note, drift and hue-wheel fields (V-009), glow
+      threshold / strength.
     - Keyboard: show it, key lighting, glow above keys, key colours (the "keyboard" entry).
     - Layers, back to front: on/off, above-keyboard, move up / down, remove, and every
       parameter of the layer type, generated from its ParamSpecs (so new layer types are

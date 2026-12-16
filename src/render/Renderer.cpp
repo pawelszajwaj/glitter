@@ -301,6 +301,8 @@ void Renderer::renderOpenGL()
     applyPendingSettings();
     keyboard.drain (queue);
 
+    updateDrift (deltaTime);   // V-009: drift clock, strike colours
+
     if (settings.theme.isVelocityDependent())
         updateNoteColours();   // velocity colouring (V-002): follows each key's latest strike
 
@@ -321,7 +323,7 @@ void Renderer::renderOpenGL()
     quads.setViewSize (width, height);
 
     const FrameContext frame { keyboard, layout, quads, { 0.0f, 0.0f, width, height }, scale, now, deltaTime,
-                               settings, noteColours };
+                               settings, noteColours, driftColour };
     const auto& theme = settings.theme;
     const auto& bg = theme.backgroundBottom;
     const bool useBloom = settings.bloom && settings.bloomAmount > 0.0f && bloom.isReady()
@@ -343,7 +345,8 @@ void Renderer::renderOpenGL()
     if (useBloom)
     {
         bloom.finish ((GLuint) targetFramebuffer, theme.bloomIntensity * juce::jlimit (0.0f, 2.0f, settings.bloomAmount),
-                      theme.bloomThreshold);
+                      theme.bloomThreshold, juce::jlimit (0.0f, RenderSettings::maxBloomRadius, settings.bloomRadius),
+                      juce::jlimit (0.0f, 1.0f, settings.bloomCompression));
         glViewport (viewport[0], viewport[1], viewport[2], viewport[3]);
     }
 
@@ -393,6 +396,13 @@ void Renderer::reportAllocations (double now)
     juce::Logger::writeToLog ("Renderer: " + juce::String (count) + " heap allocations in "
                               + juce::String (allocationReportFrames) + " frames, "
                               + juce::String (getFramesPerSecond(), 1) + " fps");
+
+    if (settings.theme.colouring == Theme::NoteColouring::drift)
+        juce::Logger::writeToLog ("Renderer: drift step " + juce::String (driftClock.getStep(), 2) + " of "
+                                  + juce::String (settings.theme.getDriftLoopSteps()) + ", colour #"
+                                  + juce::Colour::fromFloatRGBA (driftColour.r, driftColour.g, driftColour.b, 1.0f).toDisplayString (false)
+                                  + ", speed x" + juce::String (driftClock.getSpeed (settings.theme), 2));
+
     allocationReportStart = now;
     allocationReportFrames = 0;
    #else
@@ -455,8 +465,32 @@ void Renderer::applyPendingSettings()
     }
 }
 
+Rgba Renderer::getRestingColour() const noexcept
+{
+    if (settings.theme.colouring == Theme::NoteColouring::drift)
+        return driftClock.getColour (settings.theme);
+
+    const int lo = layout.getLowestNote(), hi = layout.getHighestNote();
+    return settings.theme.getNoteColour ((lo + hi) / 2, lo, hi);
+}
+
 void Renderer::updateNoteColours() noexcept
 {
+    driftColour = getRestingColour();
+
+    if (settings.theme.colouring == Theme::NoteColouring::drift)
+    {
+        // Notes keep the colour of their strike across edits of a drift theme; switching
+        // into drift starts every note on the current colour.
+        for (int n = 0; n < KeyboardLayout::numNotes; ++n)
+            if (! driftColouring || keyboard.getKey (n).pressCount == 0)
+                noteColours[static_cast<size_t> (n)] = driftColour;
+
+        driftColouring = true;
+        return;
+    }
+
+    driftColouring = false;
     const int lo = layout.getLowestNote(), hi = layout.getHighestNote();
 
     for (int n = 0; n < KeyboardLayout::numNotes; ++n)
@@ -465,6 +499,37 @@ void Renderer::updateNoteColours() noexcept
         const auto velocity = key.pressCount > 0 ? key.velocity : Theme::typicalVelocity;
         noteColours[static_cast<size_t> (n)] = settings.theme.getNoteColour (n, lo, hi, velocity);
     }
+}
+
+void Renderer::updateDrift (double deltaTime) noexcept
+{
+    // New strikes since the last frame (any colouring: they also drive the drift speed).
+    float struckVelocity = 0.0f;
+
+    for (size_t n = 0; n < seenPressCount.size(); ++n)
+    {
+        const auto& key = keyboard.getKey ((int) n);
+        struckThisFrame[n] = key.pressCount != seenPressCount[n];
+
+        if (struckThisFrame[n])
+        {
+            seenPressCount[n] = key.pressCount;
+            struckVelocity += key.velocity;
+        }
+    }
+
+    driftClock.advance (settings.theme, deltaTime, struckVelocity);
+
+    if (settings.theme.colouring != Theme::NoteColouring::drift)
+        return;
+
+    driftColour = driftClock.getColour (settings.theme);
+
+    // A struck note takes the colour of this moment and keeps it; notes not played yet
+    // follow the drift.
+    for (size_t n = 0; n < noteColours.size(); ++n)
+        if (struckThisFrame[n] || keyboard.getKey ((int) n).pressCount == 0)
+            noteColours[n] = driftColour;
 }
 
 void Renderer::updateLayout (float width, float height, float scale)

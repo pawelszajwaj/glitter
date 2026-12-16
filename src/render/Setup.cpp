@@ -77,6 +77,8 @@ void Setup::applyTo (RenderSettings& settings) const
     settings.particleAmount = particleAmount;
     settings.bloom = bloom;
     settings.bloomAmount = bloomAmount;
+    settings.bloomRadius = bloomRadius;
+    settings.bloomCompression = bloomCompression;
     settings.theme = theme;
 }
 
@@ -96,6 +98,8 @@ juce::var Setup::toVar() const
     obj->setProperty ("particleAmount", json::fromFloat (particleAmount));
     obj->setProperty ("bloom", bloom);
     obj->setProperty ("bloomAmount", json::fromFloat (bloomAmount));
+    obj->setProperty ("bloomRadius", json::fromFloat (bloomRadius));
+    obj->setProperty ("bloomCompression", json::fromFloat (bloomCompression));
     obj->setProperty ("theme", theme.toVar());
 
     juce::Array<juce::var> layerArray;
@@ -127,6 +131,8 @@ juce::Result Setup::fromVar (const juce::var& v, Setup& out)
     s.particleAmount = json::toFloat (props["particleAmount"], s.particleAmount, 0.0f, maxAmount);
     s.bloom = json::toBool (props["bloom"], s.bloom);
     s.bloomAmount = json::toFloat (props["bloomAmount"], s.bloomAmount, 0.0f, maxAmount);
+    s.bloomRadius = json::toFloat (props["bloomRadius"], s.bloomRadius, 0.0f, RenderSettings::maxBloomRadius);
+    s.bloomCompression = json::toFloat (props["bloomCompression"], s.bloomCompression, 0.0f, 1.0f);
 
     if (props.contains ("theme"))
         s.theme = Theme::fromVar (props["theme"]);

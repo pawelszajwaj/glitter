@@ -44,7 +44,16 @@ const ThemeColour themeColours[] = {
     { "rail", "Rail above the keys", &Theme::rail },
 };
 
-const juce::StringArray colouringNames { "single", "gradient", "hands" };
+// Every colouring mode, by its JSON name (V-009: all of them, drift included).
+juce::StringArray getColouringNames()
+{
+    juce::StringArray names;
+
+    for (auto c : Theme::allColourings)
+        names.add (Theme::getColouringName (c));
+
+    return names;
+}
 
 /** A section title. */
 std::unique_ptr<juce::Label> makeHeading (const juce::String& text)
@@ -393,18 +402,25 @@ void SetupEditorComponent::rebuild()
     addRow (ParamSpec::number ("bloomAmount", "Glow amount", 1.0f, 0.0f, 2.0f), "look.bloomAmount",
             render::json::fromFloat (working.bloomAmount), 0,
             [this] (const juce::var& v) { working.bloomAmount = (float) v; });
+    addRow (ParamSpec::number ("bloomRadius", "Glow size (1 = wide, less = close to the light)", 1.0f, 0.0f,
+                               render::RenderSettings::maxBloomRadius),
+            "look.bloomRadius", render::json::fromFloat (working.bloomRadius), 0,
+            [this] (const juce::var& v) { working.bloomRadius = (float) v; });
+    addRow (ParamSpec::number ("bloomCompression", "Keep colour in bright light (0 = can turn white)", 0.0f, 0.0f, 1.0f),
+            "look.bloomCompression", render::json::fromFloat (working.bloomCompression), 0,
+            [this] (const juce::var& v) { working.bloomCompression = (float) v; });
 
     // Colours ----------------------------------------------------------------
     body->add (makeHeading ("Colours"), 14);
-    addRow (ParamSpec::choice ("colouring", "Note colouring", colouringNames, 1), "theme.colouring",
-            colouringNames[(int) working.theme.colouring], 0,
+    addRow (ParamSpec::choice ("colouring", "Note colouring", getColouringNames(), 1), "theme.colouring",
+            Theme::getColouringName (working.theme.colouring), 0,
             [this] (const juce::var& v)
             {
-                working.theme.colouring = (Theme::NoteColouring) juce::jmax (0, colouringNames.indexOf (v.toString()));
+                working.theme.colouring = Theme::colouringFromName (v.toString(), working.theme.colouring);
             });
 
-    const char* const paletteLabels[] = { "Note colour 1 (single; lowest keys)", "Note colour 2", "Note colour 3",
-                                          "Note colour 4 (highest keys)" };
+    const char* const paletteLabels[] = { "Note colour 1 (single; lowest keys; drift stop 1)", "Note colour 2 (drift stop 2)",
+                                          "Note colour 3 (drift stop 3)", "Note colour 4 (highest keys; drift stop 4)" };
 
     for (int i = 0; i < 4; ++i)
         addRow (ParamSpec::colour ("palette" + juce::String (i), paletteLabels[i], {}), "theme.palette" + juce::String (i),
@@ -414,6 +430,36 @@ void SetupEditorComponent::rebuild()
     addRow (ParamSpec::number ("splitNote", "Hands split at note", 60.0f, 0.0f, 127.0f), "theme.splitNote",
             working.theme.splitNote, 0,
             [this] (const juce::var& v) { working.theme.splitNote = juce::roundToInt ((double) v); });
+
+    // V-009: drift colouring, and the hue wheel (rainbow, pitch class, drift around the wheel).
+    addRow (ParamSpec::number ("driftStops", "Drift: colours used (2-4)", 4.0f, (float) Theme::minDriftStops,
+                               (float) Theme::maxDriftStops),
+            "theme.driftStops", working.theme.driftStops, 0,
+            [this] (const juce::var& v)
+            {
+                working.theme.driftStops = juce::jlimit (Theme::minDriftStops, Theme::maxDriftStops, juce::roundToInt ((double) v));
+            });
+    addRow (ParamSpec::toggle ("driftWheel", "Drift: round the hue wheel instead of the colours", false), "theme.driftWheel",
+            working.theme.driftWheel, 0,
+            [this] (const juce::var& v) { working.theme.driftWheel = (bool) v; });
+    addRow (ParamSpec::number ("driftSeconds", "Drift: seconds per step", 60.0f, Theme::minDriftSeconds, Theme::maxDriftSeconds),
+            "theme.driftSeconds", render::json::fromFloat (working.theme.driftSeconds), 0,
+            [this] (const juce::var& v) { working.theme.driftSeconds = (float) v; });
+    addRow (ParamSpec::number ("driftReact", "Drift: faster when playing loud", 0.3f, 0.0f, 1.0f), "theme.driftReact",
+            render::json::fromFloat (working.theme.driftReact), 0,
+            [this] (const juce::var& v) { working.theme.driftReact = (float) v; });
+    addRow (ParamSpec::number ("hueStart", "Hue start (rainbow, pitch class, drift wheel)", 0.0f, -1.0f, 1.0f), "theme.hueStart",
+            render::json::fromFloat (working.theme.hueStart), 0,
+            [this] (const juce::var& v) { working.theme.hueStart = (float) v; });
+    addRow (ParamSpec::number ("hueSpan", "Hue span (rainbow, drift wheel; 1 = whole wheel)", 0.8f, -1.0f, 1.0f), "theme.hueSpan",
+            render::json::fromFloat (working.theme.hueSpan), 0,
+            [this] (const juce::var& v) { working.theme.hueSpan = (float) v; });
+    addRow (ParamSpec::number ("hueSaturation", "Hue saturation", 0.8f, 0.0f, 1.0f), "theme.hueSaturation",
+            render::json::fromFloat (working.theme.hueSaturation), 0,
+            [this] (const juce::var& v) { working.theme.hueSaturation = (float) v; });
+    addRow (ParamSpec::number ("hueBrightness", "Hue brightness", 1.0f, 0.0f, 1.0f), "theme.hueBrightness",
+            render::json::fromFloat (working.theme.hueBrightness), 0,
+            [this] (const juce::var& v) { working.theme.hueBrightness = (float) v; });
 
     for (const auto& tc : themeColours)
     {

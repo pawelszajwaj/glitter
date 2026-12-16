@@ -58,6 +58,19 @@ struct RenderSettings
     /** Glow strength: 0 = none, 1 = normal, up to 2 = strong. */
     float bloomAmount = 1.0f;
 
+    /** Glow size (V-008): 1 = the full wide glow (as before), smaller keeps it close to what
+        glows (0 = a tight halo of a few pixels), up to 2 = wider still. */
+    float bloomRadius = 1.0f;
+
+    /** Highlight compression (V-008), 0–1. Where light stacks up past full brightness:
+        0 = each colour channel rolls off on its own (as before: stacked colours drift
+        towards white); 1 = the whole colour is scaled down together, so it keeps its hue
+        and saturation and never turns white. In between blends the two. Only with bloom on
+        (the scene is drawn in floating point there). */
+    float bloomCompression = 0.0f;
+
+    static constexpr float maxBloomRadius = 2.0f;
+
     /** Colours. See Theme::getBuiltInThemes(). */
     Theme theme = Theme::midnight();
 };

@@ -16,12 +16,20 @@ namespace glitter::render
       3. composite: scene + glow * intensity into the target framebuffer, with a soft
          shoulder so stacked additive light rolls off instead of clipping hard.
 
+    V-008: `radius` sets how far the glow reaches by weighting the levels added back up
+    (1 = all of them, as before; lower fades the coarse ones out; above 1 also widens the
+    upsample filter). `compression` blends the per-channel shoulder (0, as before) with one
+    that rolls off the brightest channel and scales the others with it (1), so stacked light
+    keeps its hue instead of turning white.
+
     GL buffers are (re)made only when the size changes; nothing is allocated per frame.
     GL thread only: create() in newOpenGLContextCreated, release() in openGLContextClosing.
 */
 class BloomEffect
 {
 public:
+    static constexpr int numLevels = 5;   // 1/2, 1/4, 1/8, 1/16, 1/32
+
     BloomEffect() = default;
     ~BloomEffect();
 
@@ -33,8 +41,13 @@ public:
     /** Binds the scene buffer (sized to width x height physical pixels) and clears it. */
     void beginScene (int width, int height, float r, float g, float b);
 
-    /** Blurs the scene's bright parts and draws scene + glow into `targetFramebuffer`. */
-    void finish (GLuint targetFramebuffer, float intensity, float threshold);
+    /** Blurs the scene's bright parts and draws scene + glow into `targetFramebuffer`.
+        radius 0–2 (1 = classic), compression 0–1 (0 = classic), see above. */
+    void finish (GLuint targetFramebuffer, float intensity, float threshold, float radius = 1.0f, float compression = 0.0f);
+
+    /** How much blurred level `level` (1 = finest added back, numLevels - 1 = coarsest)
+        adds to the glow at this radius, 0–1. Logic only. */
+    static float getLevelWeight (float radius, int level) noexcept;
 
 private:
     struct Target
@@ -43,12 +56,10 @@ private:
         int width = 0, height = 0;
     };
 
-    static constexpr int numLevels = 5;   // 1/2, 1/4, 1/8, 1/16, 1/32
-
     struct Pass
     {
         std::unique_ptr<juce::OpenGLShaderProgram> program;
-        GLint source = -1, texel = -1, threshold = -1, bloom = -1, intensity = -1;
+        GLint source = -1, texel = -1, threshold = -1, bloom = -1, intensity = -1, spread = -1, compression = -1;
     };
 
     juce::OpenGLContext* context = nullptr;

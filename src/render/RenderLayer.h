@@ -28,7 +28,11 @@ struct FrameContext
     double time;                      // now, getEventClockSeconds() clock
     double deltaTime;                 // seconds since the previous frame (real time, never a frame count)
     const RenderSettings& settings;   // current settings (GL thread's copy), incl. the Theme
-    const std::array<Rgba, 128>& noteColours;  // settings.theme.getNoteColour() for every note
+    const std::array<Rgba, 128>& noteColours;  // settings.theme.getNoteColour() for every note;
+                                               // drift colouring: each note's colour at its latest strike
+    Rgba driftColour;                 // V-009: the theme's current colour, for things that belong to no
+                                      // one note (keyboard rim, dust, haze): with drift colouring the
+                                      // drift colour now; otherwise the colour of the middle visible key
 };
 
 /** One visual layer (background, note trails, particles, keyboard, ...).
