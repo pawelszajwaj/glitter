@@ -54,6 +54,12 @@ starts a fresh coordinator session that begins by reading this file.
   **Next:** round 2 = V-010 `glassNotes` (keep a colour per note) and V-012 keyboard rim
   (uses `FrameContext::driftColour`); coordinator does V-013 (dynamics follower in
   `FrameContext`). Then V-017 Night Prelude, V-014 calm setups.
+- **V-013 merged** (coordinator): `DynamicsFollower` → `FrameContext::loudness` / `pedal`;
+  `bloomReact` (setup look) and dust `react` use it, default 0. `GLITTER_LOG_DYNAMICS=1` logs it.
+  Later cleanup: DriftClock still has its own loudness estimate; could read the follower.
+  Preview setups for the user live in `%APPDATA%\Glitter\setups\preview-*.json` (user's files).
+- **Round 2 running:** V-010 `glassNotes`, V-012 keyboard rim (ownership in `BOARD.md`).
+  Then V-017 Night Prelude, V-014 calm setups.
 - **Done:** visual direction study with the user, session
   `local_0b4bd73e-3334-41d7-92a9-27b8ab62cc99` ("Visual direction study (with the user)"),
   branch `claude/visual-direction-study-0266f9` (**reported done**: commits f0cc8ea, 3b8038e,
