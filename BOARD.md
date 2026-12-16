@@ -181,11 +181,11 @@ built-in order range **500s**. Old setups must look unchanged with default param
 
 | ID | Task | Status | Owner | Needs |
 |---|---|---|---|---|
-| V-007 | Smooth motion: eased trails in/out, rounded ends, eased key-light release | in progress | v-007-worker | — |
-| V-008 | Soft bloom: `bloomRadius` + hue-keeping highlight compression | in progress | v-008-009-worker | — |
-| V-009 | Drift colouring in `Theme` (colour taken at strike, current colour for layers) | in progress | v-008-009-worker | — |
+| V-007 | Smooth motion: eased trails in/out, rounded ends, eased key-light release | done | v-007-worker | — |
+| V-008 | Soft bloom: `bloomRadius` + hue-keeping highlight compression | done | v-008-009-worker | — |
+| V-009 | Drift colouring in `Theme` (colour taken at strike, current colour for layers) | done | v-008-009-worker | — |
 | V-010 | `glassNotes` layer | todo | — | V-007 |
-| V-011 | `dust` layer | in progress | v-011-worker | — |
+| V-011 | `dust` layer | done | v-011-worker | — |
 | V-012 | Keyboard rim + soft key glow | todo | — | V-007, V-009 |
 | V-013 | Dynamics follower (smoothed loudness + pedal for layers) | todo | coordinator | — |
 | V-014 | Calm setups: Moonlit, Candlelight, Tidepool, Quartz, Long Evening (+ Paper Lantern) | todo | — | V-008..V-013 |
@@ -203,6 +203,10 @@ built-in order range **500s**. Old setups must look unchanged with default param
   - **V-011**: new `DustLayer.*` (+ helpers in its own files), one registration line in
     `LayerRegistry.cpp`, its lines in `sources.cmake`. Colour from `frame.noteColours`.
   - Anything else → Requests in the report.
+- **Round 1 merged** (2026-12-16, `integration-phase4`): V-007, V-008, V-009, V-011. Known:
+  re-striking a key recolours that key's still-rising trail (colours are per key, like velocity
+  colouring) — V-010 `glassNotes` should keep a colour per note. Dust at max amount is costly
+  with VSync off in Debug (~0.2 ms CPU in Release).
 - Falling notes: parked until MIDI file playback exists (not planned).
 
 ---

@@ -94,6 +94,8 @@ isn't a JSON object is logged and skipped. A setup without `name` is named after
   "particleAmount": 2,           // 0–2, default 1
   "bloom": true,
   "bloomAmount": 1.6,            // 0–2, default 1
+  "bloomRadius": 1,              // V-008: 0–2, default 1 (glow size)
+  "bloomCompression": 0,         // V-008: 0–1, default 0; 1 = stacked light keeps its hue, never white
   "theme": { "base": "Dusk", "backgroundTop": "#120404" },
   "layers": [
     { "type": "background", "params": { "style": "flat", "tint": "#ff9a70" } },
@@ -108,9 +110,13 @@ isn't a JSON object is logged and skipped. A setup without `name` is named after
 - **theme**: a built-in theme's name (`"Aurora"`), or an object whose optional `base` names
   the built-in theme that missing fields come from (default Midnight). Fields: see
   `Theme.h` — colours, `colouring` (`single` / `gradient` / `hands` / `rainbow` / `velocity` /
-  `pitchClass`; V-002), `hueStart` −1–1 (turns), `hueSpan` −1–1 (rainbow), `hueSaturation` and
+  `pitchClass`; V-002; `drift`, V-009), `hueStart` −1–1 (turns), `hueSpan` −1–1 (rainbow), `hueSaturation` and
   `hueBrightness` 0–1, `palette` (4 colours),
-  `splitNote`, `bloomThreshold`, `bloomIntensity`.
+  `splitNote`, `bloomThreshold`, `bloomIntensity`. Drift (V-009): `driftStops` 2–4 (how many
+  palette colours it loops through; missing → the palette array's length), `driftWheel`
+  (true = move around the hue wheel by `hueSpan` instead), `driftSeconds` 1–600 (60, per
+  step), `driftReact` 0–1 (0.3, louder playing drifts a little faster). Each note keeps the
+  colour of its strike; layers get the current colour as `FrameContext::driftColour`.
 - **colours**: `"#RRGGBB"`, `"#RRGGBBAA"`, or `[r, g, b]` / `[r, g, b, a]` floats 0–1.
   Glitter writes the float form (exact round trip).
 - **layers**: back to front. Missing → background, trails, particles. An entry is a type id
@@ -125,9 +131,9 @@ Layer types so far:
 | type | parameters (defaults = the original look) |
 |---|---|
 | `background` | `style` gradient / flat / inverted, `brightness` 0–4 (1), `tint` colour (white); V-006: `image` file (PNG / JPG path, none), `imageFit` cover / contain / stretch, `imageOpacity` 0–1 (1) |
-| `trails` | `width` 0.1–3 (1), `brightness` 0–3 (1), `halo` 0–4 (1), `head` (true), `fadeZone` 0–1 (0.4) |
+| `trails` | `width` 0.1–3 (1), `brightness` 0–3 (1), `halo` 0–4 (1), `head` (true), `fadeZone` 0–1 (0.4); V-007: `easing` (false), `growTime` 0–0.5 s (0.08), `fadeTime` 0.2–4 s (1.2), `roundedEnds` (false) |
 | `particles` | `bursts` 0–4, `embers` 0–4, `speed` 0.1–3, `spread` 0.1–3, `gravity` -2–3, `size` 0.2–4 (all 1), `flare` (true); V-006: `burstsOn` (true), `embersOn` (true), `colourSource` note / custom, `customColour` colour |
-| `keyboard` | V-006, see below: `lightKeys` (true), `lightStrength` 0–1.5 (1), `colourSource` note / custom, `customColour`, `glow` (true), `glowStrength` 0–3 (1), `glowHeight` 0.2–4 (1), `keyColours` theme / custom, `whiteKeys`, `blackKeys` |
+| `keyboard` | V-006, see below: `lightKeys` (true), `lightStrength` 0–1.5 (1), `colourSource` note / custom, `customColour`, `glow` (true), `glowStrength` 0–3 (1), `glowHeight` 0.2–4 (1), `keyColours` theme / custom, `whiteKeys`, `blackKeys`; V-007: `releaseFade` 0.05–3 s (0.18), `releaseEasing` (false) |
 | `elementSky` | V-003: `style` heat / caustics / strata / wind / frost / storm, `low` `high` `accent` colours, `brightness` 0–3 (1), `speed` 0–3 (1), `scale` 0.25–4 (1), `react` 0–2 (1) |
 | `elementTrails` | V-003: `shape` flame / wave / rock / wisp / crystal / bolt, `width` 0.2–3, `brightness` 0–3, `motion` 0–3, `speed` 0–3, `glow` 0–3 (all 1), `lean` -3–3 (1, wisp), `tint` colour + `tintAmount` 0–1 (0), `edge` colour, `fadeZone` 0–1 (0.4) |
 | `elementStrike` | V-003: `style` flare / ripple / quake / swirl / frost / bolt, `size` 0.2–3, `duration` 0.2–3, `brightness` 0–3 (all 1), `tint` + `tintAmount`, `accent` colour, `flash` (on), `flashThreshold` 0–1 (0.7), `afterglow` 0–2 (1), `minVelocity` 0–1 (0), `wind` -3–3 (1) |
@@ -140,6 +146,7 @@ Layer types so far:
 | `lightning` | V-004: `threshold` 0–1, `flash` 0–2, `forks` 0–6, `width` 0.3–3, `jagged` 0.05–0.6, `colour`, `noteColour` 0–1, `ambient` 0–2, `top` 0–0.8 |
 | `fog` | V-004, put after the trails: `density` 0–2, `height` 0.2–1, `speed` 0–3, `wind` -2–2, `colour`, `light` 0–3, `push` 0–3 |
 | `motes` | V-004: `density` 0–3, `stir` 0–3, `size` 0.3–3, `speed` 0–3, `rise` -1–2, `colour`, `glow` 0–2 |
+| `dust` | V-011: fine lingering glitter: `amount` 0–3 (1), `size` 0.3–3 (1, multiplier: grains ≈ 1–3 px), `life` 0.5–8 s (3), `rise` 0–150 px/s (50), `curl` 0–3 (1), `sway` 0–3 (0.5), `twinkle` 0–1 (0.5), `brightness` 0–3 (1), `heldColumn` (false). Colour from the note's strike; pedal → life × 1.5; also scaled by `particleAmount` |
 
 **The keyboard** is always drawn (sharp, between the scene and the overlay layers), so the
 `keyboard` entry is special: at most one counts, its place in the list doesn't matter,

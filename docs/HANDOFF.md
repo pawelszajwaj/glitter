@@ -47,6 +47,13 @@ starts a fresh coordinator session that begins by reading this file.
   ownership in `BOARD.md` Phase 4. Next round: V-010, V-012; coordinator does V-013 (touches
   `FrameContext`); then V-017, V-014. On each report: review, build, tests, `--demo`, ask the
   user, merge. Expected merge order: V-008/9 first (Renderer/FrameContext), then V-007, V-011.
+- **Phase 4 round 1 merged** (branch `integration-phase4`): V-007 smooth motion, V-008 soft
+  bloom, V-009 drift colouring, V-011 dust. Built clean, tests pass, combined `--demo` setup
+  (drift + eased rounded trails + dust + compression) at 59.9 fps / 0 steady allocs; docs in
+  `SETUPS.md`. Not verified: editor controls by hand, pedal on dust, the look (user).
+  **Next:** round 2 = V-010 `glassNotes` (keep a colour per note) and V-012 keyboard rim
+  (uses `FrameContext::driftColour`); coordinator does V-013 (dynamics follower in
+  `FrameContext`). Then V-017 Night Prelude, V-014 calm setups.
 - **Done:** visual direction study with the user, session
   `local_0b4bd73e-3334-41d7-92a9-27b8ab62cc99` ("Visual direction study (with the user)"),
   branch `claude/visual-direction-study-0266f9` (**reported done**: commits f0cc8ea, 3b8038e,
