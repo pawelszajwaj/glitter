@@ -167,7 +167,7 @@ and the colours. The user wants many built-in setups *and* full customization.
   built-in order ranges: core 0–99, colour 100s, elements 200s, weather 300s, special 400s).
 - Parallel split once V-001 is done: one worker per family (colour, elements, weather,
   special); each adds layers in its own files under `src/render/` and registers its setups.
-- Rules: original looks only (nothing copied from Embers/Synthesia), no per-frame allocation,
+- Rules: strong inspiration from other visualizers is fine (no copied files or names), no per-frame allocation,
   stay above the monitor's refresh rate at 1080p.
 
 ---

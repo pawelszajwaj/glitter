@@ -63,7 +63,7 @@ src/
 Lanes code against these contracts, never against each other's internals. That is what lets
 up to three agents work at once without stepping on each other.
 
-## Visual direction (original, not a copy of Embers/Synthesia)
+## Visual direction (strong inspiration from other visualizers is fine; no copied files or names)
 
 - 88-key keyboard at the bottom (range configurable: 88 / 76 / 61).
 - Notes **rise** from the key while held; width/brightness from velocity; trail continues

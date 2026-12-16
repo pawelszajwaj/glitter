@@ -119,7 +119,7 @@ starts a fresh coordinator session that begins by reading this file.
   **Listen-only mode** as a fallback (Addictive Keys standalone alongside).
 - **Stack:** C++20, JUCE 9.0.7, CMake, Visual Studio 2026 (not 2022).
 - **Linux:** keep the code portable; Addictive Keys and ASIO are Windows-only.
-- Original look, not a copy of Embers/Synthesia.
+- Taking strong inspiration from other visualizers (SeeMusic, Embers, Synthesia…) is fine, including a very similar look and feel (user decision, 2026-12-16); don't copy their files (images, logos, code) or product names.
 - Task board is the markdown file `BOARD.md` in the repo; only the coordinator edits it.
 
 ## Dev machine facts (Windows 11)

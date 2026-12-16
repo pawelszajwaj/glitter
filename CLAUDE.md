@@ -67,4 +67,4 @@ Requests: <changes needed outside your folder, or none>
 - Render thread: no per-frame heap allocation in steady state.
 - Windows-only code behind `#if JUCE_WINDOWS`; keep Linux building.
 - `--demo` must keep working; it's how visuals are tested without a piano.
-- No visuals, names or assets copied from Embers, Synthesia or other products.
+- Taking strong inspiration from other visualizers (SeeMusic, Embers, Synthesia…) is fine, including a very similar look and feel (user decision, 2026-12-16); don't copy their files (images, logos, code) or product names.
