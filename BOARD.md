@@ -191,7 +191,7 @@ built-in order range **500s**. Old setups must look unchanged with default param
 | V-014 | Calm setups: Moonlit, Candlelight, Tidepool, Quartz, Long Evening (+ Paper Lantern) | todo | — | V-008..V-013 |
 | V-015 | *(optional)* Tone down Fire | todo | — | V-008 |
 | V-016 | *(deferred)* Shaded keyboard, option B | blocked | — | user says go |
-| V-017 | Night Prelude experiment (Prelude No. 24 look) | todo | — | V-008..V-012 |
+| V-017 | Night Prelude experiment (Prelude No. 24 look) | in progress | v-017-worker | V-008..V-012 |
 
 - **File ownership for the first round** (to keep merges clean):
   - **V-008 + V-009** (one worker): `BloomEffect.*`, `Theme.*`, `Renderer.*`, `RenderLayer.h`
