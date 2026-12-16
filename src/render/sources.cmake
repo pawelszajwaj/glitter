@@ -23,6 +23,7 @@ set(GLITTER_RENDER_SOURCES
     src/render/GlassNotesLayer.cpp      # V-010
     src/render/JsonValues.cpp
     src/render/KeyboardLayer.cpp
+    src/render/KeyboardLight.cpp        # V-012
     src/render/KeyboardLayout.cpp
     src/render/LayerParams.cpp
     src/render/LayerRegistry.cpp
@@ -63,6 +64,7 @@ set(GLITTER_RENDER_TEST_SOURCES
     src/render/ElementSetups.cpp
     src/render/GlassNoteShape.cpp       # V-010
     src/render/JsonValues.cpp
+    src/render/KeyboardLight.cpp        # V-012
     src/render/LayerParams.cpp
     src/render/LayerRegistry.cpp
     src/render/LightningBolt.cpp
@@ -82,6 +84,7 @@ set(GLITTER_RENDER_TEST_SOURCES
     tests/DustFieldTests.cpp      # V-011
     tests/DynamicsFollowerTests.cpp   # V-013
     tests/GlassNotesTests.cpp     # V-010
+    tests/KeyboardLightTests.cpp      # V-012
     tests/ParticleSystemTests.cpp
     tests/SetupEditingTests.cpp   # V-006
     tests/SetupTests.cpp

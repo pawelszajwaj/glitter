@@ -3,6 +3,8 @@
 #include "RenderLayer.h"
 #include "QuadBatch.h"
 
+#include <array>
+
 namespace glitter::render
 {
 /** Draws the piano keyboard from KeyboardState: white and black keys, pressed keys lit
@@ -24,6 +26,16 @@ namespace glitter::render
       releaseEasing  on/off (V-007, default off = linear fade): smoothstep fade instead
       keyColours     theme (the Theme's key colours) | custom (whiteKeys / blackKeys)
       whiteKeys, blackKeys   key colours for keyColours custom
+    V-012 (all off / unchanged by default):
+      rim            on/off (off), a thin line of light along the top edge of the keys with a
+                     soft glow above it, brighter above lit keys
+      rimStrength    0–2 (1)          rimReact  0–2 (0), follows FrameContext::loudness
+      rimColour      drift (FrameContext::driftColour) | theme (each key's Theme note colour) |
+                     custom (rimCustomColour)
+      keyGlowStyle   paint (today: the key takes the light colour) | glow: a pale, near-white
+                     light tinted with the note colour, brightest at the top of the key and
+                     spilling softly ~half a key into the neighbours, plus a soft light column
+                     above the key (glow / glowStrength / glowHeight) instead of the paint glow
 */
 class KeyboardLayer final : public RenderLayer
 {
@@ -44,6 +56,8 @@ private:
 
     enum ColourSource { noteColour, customColour };
     enum KeyColours { themeKeys, customKeys };
+    enum KeyGlowStyle { paintStyle, glowStyle };
+    enum RimColour { rimDrift, rimTheme, rimCustom };
 
     bool lightKeys = true;
     float lightStrength = 1.0f;
@@ -56,6 +70,24 @@ private:
     int keyColours = themeKeys;
     Rgba whiteKeys { 0.93f, 0.94f, 0.96f, 1.0f }, blackKeys { 0.08f, 0.09f, 0.11f, 1.0f };
 
+    // V-012
+    bool rim = false;
+    float rimStrength = 1.0f, rimReact = 0.0f;
+    int rimColour = rimDrift;
+    Rgba rimCustomColour { 0.75f, 0.85f, 1.0f, 1.0f };
+    int keyGlowStyle = paintStyle;
+
+    // Per-frame scratch (sized once, no allocation): every visible key's light, the lit ones.
+    std::array<Light, 128> lights {};
+    std::array<int, 128> litNotes {};
+    int numLit = 0;
+
     Light getLight (int note, const FrameContext& frame) const noexcept;
+    void gatherLights (const FrameContext& frame) noexcept;
+    void addKeyGlow (QuadBatch&, juce::Rectangle<float> key, juce::Rectangle<float> area, float spill,
+                     Rgba colour, float topAlpha, float bottomAlpha) const;
+    void addLightColumns (const FrameContext& frame) const;
+    void addRim (const FrameContext& frame) const;
+    Rgba getRimColour (int note, const FrameContext& frame) const noexcept;
 };
 } // namespace glitter::render
