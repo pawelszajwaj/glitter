@@ -5,6 +5,7 @@ set(GLITTER_RENDER_SOURCES
     src/render/BoltPath.cpp
     src/render/BuiltInSetups.cpp
     src/render/ColourSetups.cpp
+    src/render/DriftClock.cpp           # V-009
     src/render/ElementParticles.cpp
     src/render/ElementQuadBatch.cpp
     src/render/ElementSetups.cpp
@@ -49,6 +50,7 @@ set(GLITTER_RENDER_TEST_SOURCES
     src/render/BoltPath.cpp
     src/render/BuiltInSetups.cpp
     src/render/ColourSetups.cpp
+    src/render/DriftClock.cpp           # V-009
     src/render/ElementParticles.cpp
     src/render/ElementSetups.cpp
     src/render/JsonValues.cpp
@@ -66,6 +68,7 @@ set(GLITTER_RENDER_TEST_SOURCES
     src/render/WeatherSetups.cpp
     tests/NoteTrailTrackerTests.cpp
     tests/ColourSetupTests.cpp
+    tests/DriftColouringTests.cpp   # V-008, V-009
     tests/ParticleSystemTests.cpp
     tests/SetupEditingTests.cpp   # V-006
     tests/SetupTests.cpp

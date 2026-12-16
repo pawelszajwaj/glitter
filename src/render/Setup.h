@@ -48,6 +48,8 @@ struct Setup
     float particleAmount = RenderSettings().particleAmount;
     bool bloom = RenderSettings().bloom;
     float bloomAmount = RenderSettings().bloomAmount;
+    float bloomRadius = RenderSettings().bloomRadius;             // V-008
+    float bloomCompression = RenderSettings().bloomCompression;   // V-008
 
     Theme theme = Theme::midnight();
 

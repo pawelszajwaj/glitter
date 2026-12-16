@@ -26,7 +26,17 @@ namespace glitter::render
                   getNoteColour); without it, a typical velocity is assumed;
       - pitchClass: each of the 12 note names has its own colour, octaves share it: the
                   colour wheel split in 12, C at `hueStart`, going up by semitones, at
-                  `hueSaturation` / `hueBrightness`.
+                  `hueSaturation` / `hueBrightness`;
+      - drift (V-009): one colour for every note, slowly drifting over time. Each note takes
+                  the *current* drift colour when it is struck and keeps it (the Renderer
+                  does this through FrameContext::noteColours). The drift loops through
+                  palette[0 .. driftStops-1] and back to palette[0], `driftSeconds` per step,
+                  eased (smoothstep) between stops; or, with `driftWheel`, it moves the hue
+                  from `hueStart` by `hueSpan` turns over `driftSeconds` (a full turn loops at
+                  a steady pace; a smaller span swings back and forth, eased at the ends), at
+                  `hueSaturation` / `hueBrightness`. `driftReact` lets louder playing speed
+                  the drift up a little (DriftClock). getDriftColour() is the colour at a
+                  position; the 3/4-argument getNoteColour() gives the colour at position 0.
     isVelocityDependent() says whether the note colour changes with the velocity.
 */
 struct Theme
@@ -38,7 +48,8 @@ struct Theme
         hands,
         rainbow,      // V-002
         velocity,     // V-002
-        pitchClass    // V-002
+        pitchClass,   // V-002
+        drift         // V-009
     };
 
     juce::String name;
@@ -65,6 +76,12 @@ struct Theme
     float hueSaturation = 0.8f;
     float hueBrightness = 1.0f;
 
+    // Drift colouring (V-009).
+    int driftStops = 4;                 // 2–4: palette stops the drift goes through
+    bool driftWheel = false;            // drift around the hue wheel instead of the palette
+    float driftSeconds = 60.0f;         // per step (palette) or per hueSpan (wheel), 1–600
+    float driftReact = 0.3f;            // 0–1: louder playing drifts a little faster
+
     // Glow.
     float bloomThreshold = 0.45f;       // brightness where glow starts
     float bloomIntensity = 0.9f;        // multiplied by RenderSettings::bloomAmount
@@ -82,14 +99,33 @@ struct Theme
 
     static constexpr float typicalVelocity = 0.6f;
 
+    static constexpr int minDriftStops = 2, maxDriftStops = 4;
+    static constexpr float minDriftSeconds = 1.0f, maxDriftSeconds = 600.0f;
+
+    /** Drift colour at a drift position, in steps: 0 = palette[0], 1 = palette[1], ...,
+        driftStops = palette[0] again (it loops; any value, negative too). Between two stops
+        the colour eases (smoothstep) along the shorter way round the hue wheel, so a blend
+        of two vivid colours stays vivid. With driftWheel, a step is the whole hueSpan.
+        Cheap, no allocation. Used whatever the colouring mode. */
+    Rgba getDriftColourAtStep (double step) const noexcept;
+
+    /** Drift colour `seconds` after the start, at the steady pace (driftReact ignored):
+        getDriftColourAtStep (seconds / driftSeconds). */
+    Rgba getDriftColour (double seconds) const noexcept;
+
+    /** How many steps make one full loop: driftStops (palette), 1 (wheel, full turn) or 2
+        (wheel, smaller span: there and back). */
+    int getDriftLoopSteps() const noexcept;
+
     /** A colour from a hue wheel position (turns, wraps), saturation
         and brightness (value), all 0–1. */
     static Rgba fromHsv (float hue, float saturation, float value) noexcept;
 
     /** Every colouring mode, in menu order, and its JSON / display name. */
-    static constexpr std::array<NoteColouring, 6> allColourings { NoteColouring::single, NoteColouring::gradient,
+    static constexpr std::array<NoteColouring, 7> allColourings { NoteColouring::single, NoteColouring::gradient,
                                                                   NoteColouring::hands, NoteColouring::rainbow,
-                                                                  NoteColouring::velocity, NoteColouring::pitchClass };
+                                                                  NoteColouring::velocity, NoteColouring::pitchClass,
+                                                                  NoteColouring::drift };
     static const char* getColouringName (NoteColouring) noexcept;      // "single", "pitchClass", ...
     static NoteColouring colouringFromName (const juce::String& name, NoteColouring fallback);
 
@@ -108,8 +144,10 @@ struct Theme
     static Theme getBuiltInTheme (const juce::String& name);
 
     // JSON (V-001), used by setups. Colours are [r, g, b, a] floats or "#RRGGBB(AA)";
-    // colouring is "single" / "gradient" / "hands" / "rainbow" / "velocity" / "pitchClass";
-    // palette is an array of 4 colours; hueStart, hueSpan, hueSaturation, hueBrightness.
+    // colouring is "single" / "gradient" / "hands" / "rainbow" / "velocity" / "pitchClass" /
+    // "drift"; palette is an array of up to 4 colours; hueStart, hueSpan, hueSaturation,
+    // hueBrightness; drift: driftStops (when missing: the palette array's length, 2–4),
+    // driftWheel, driftSeconds, driftReact.
 
     /** Every field, so toVar() -> fromVar() gives back an identical theme. */
     juce::var toVar() const;

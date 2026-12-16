@@ -4,6 +4,7 @@
 
 #include "core/KeyboardState.h"
 #include "BloomEffect.h"
+#include "DriftClock.h"
 #include "FrameAllocationCounter.h"
 #include "KeyboardLayout.h"
 #include "QuadBatch.h"
@@ -30,6 +31,12 @@ namespace glitter::render
         buffer, then the glow is added (BloomEffect) and the result goes to the screen;
       - the keyboard is drawn sharp on top, without glow, then the setup's overlay layers.
     With bloom off in RenderSettings, the scene layers draw straight to the screen.
+
+    Note colours: FrameContext::noteColours holds every note's colour from the theme. With
+    velocity colouring it follows each key's latest strike; with drift colouring (V-009) a
+    struck note takes the drift colour of that moment and keeps it until it is struck again
+    (notes never struck yet follow the drift). DriftClock moves the drift on each frame,
+    a little faster in loud passages; FrameContext::driftColour is the colour now.
 
     Setups (V-001): which scene / overlay layers exist and their parameters come from the
     current Setup (setSetup()); the keyboard is always there, and a setup's "keyboard" entry
@@ -119,6 +126,8 @@ private:
     void installSetup (PreparedSetup&);
     void freeRetiredSetup();
     void updateNoteColours() noexcept;
+    void updateDrift (double deltaTime) noexcept;
+    Rgba getRestingColour() const noexcept;
     void updateLayout (float width, float height, float scale);
     void drawLayers (const LayerStack&, const FrameContext&);
     void drawLayer (RenderLayer&, const FrameContext&);
@@ -146,6 +155,11 @@ private:
     RenderSettings settings;
     int swapInterval = -1;    // what the context was last set to; -1 = not yet
     std::array<Rgba, KeyboardLayout::numNotes> noteColours {};   // from settings.theme
+    std::array<std::uint32_t, KeyboardLayout::numNotes> seenPressCount {};   // to spot new strikes
+    std::array<bool, KeyboardLayout::numNotes> struckThisFrame {};
+    DriftClock driftClock;            // V-009
+    Rgba driftColour;                 // FrameContext::driftColour
+    bool driftColouring = false;      // noteColours hold drift strike colours
     KeyboardState keyboard;
     KeyboardLayout layout;
     QuadBatch quads;
