@@ -8,7 +8,6 @@ namespace glitter::render
 {
 namespace
 {
-constexpr double releaseFadeSeconds = 0.18;
 constexpr float sustainedLevel = 0.6f;    // PedalDisplay::lines: pedal-held keys glow dimmer
 constexpr float glowHeightLogical = 46.0f;
 
@@ -30,6 +29,8 @@ ParamSpecs KeyboardLayer::getParamSpecs()
              ParamSpec::toggle ("glow", "Glow above lit keys", d.glow),
              ParamSpec::number ("glowStrength", "Glow strength", d.glowStrength, 0.0f, 3.0f),
              ParamSpec::number ("glowHeight", "Glow height", d.glowHeight, 0.2f, 4.0f),
+             ParamSpec::number ("releaseFade", "Key light fade (s)", d.releaseFade, 0.05f, 3.0f),
+             ParamSpec::toggle ("releaseEasing", "Ease the key light fade", d.releaseEasing),
              ParamSpec::choice ("keyColours", "Key colours", { "theme", "custom" }, d.keyColours),
              ParamSpec::colour ("whiteKeys", "White keys (custom)", d.whiteKeys),
              ParamSpec::colour ("blackKeys", "Black keys (custom)", d.blackKeys) };
@@ -44,6 +45,8 @@ void KeyboardLayer::applyParams (const LayerParams& p)
     glow = p.getToggle ("glow", true);
     glowStrength = p.getNumber ("glowStrength", 1.0f);
     glowHeight = p.getNumber ("glowHeight", 1.0f);
+    releaseFade = p.getNumber ("releaseFade", 0.18f);
+    releaseEasing = p.getToggle ("releaseEasing", false);
     keyColours = p.getChoice ("keyColours", themeKeys);
     whiteKeys = p.getColour ("whiteKeys", whiteKeys);
     blackKeys = p.getColour ("blackKeys", blackKeys);
@@ -72,10 +75,16 @@ KeyboardLayer::Light KeyboardLayer::getLight (int note, const FrameContext& fram
     // Short fade-out after the note stops sounding, in the colour it had last.
     // With the pedal display off, the fade starts when the finger lifts.
     const auto endTime = (pedal == PedalDisplay::off && ! key.down) ? key.releaseTime : key.endTime;
-    const auto fade = 1.0 - (frame.time - endTime) / releaseFadeSeconds;
+    const auto u = (frame.time - endTime) / (double) juce::jmax (0.01f, releaseFade);
 
-    if (fade <= 0.0)
+    if (u >= 1.0)
         return {};
+
+    // Linear by default; eased: a smoothstep, so the light leaves and lands softly.
+    auto fade = 1.0 - u;
+
+    if (releaseEasing && u > 0.0)
+        fade = 1.0 - u * u * (3.0 - 2.0 * u);
 
     const bool endedByPedal = key.endTime > key.releaseTime + 1.0e-6;
 

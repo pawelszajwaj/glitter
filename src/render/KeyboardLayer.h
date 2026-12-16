@@ -20,6 +20,8 @@ namespace glitter::render
       customColour   light colour for colourSource custom
       glow           on/off, the soft glow above lit keys
       glowStrength   0–3, glow brightness      glowHeight  0.2–4, glow height
+      releaseFade    0.05–3 s (0.18), how long a key's light takes to fade after the note ends
+      releaseEasing  on/off (V-007, default off = linear fade): smoothstep fade instead
       keyColours     theme (the Theme's key colours) | custom (whiteKeys / blackKeys)
       whiteKeys, blackKeys   key colours for keyColours custom
 */
@@ -49,6 +51,8 @@ private:
     Rgba lightColour { 1.0f, 0.82f, 0.45f, 1.0f };
     bool glow = true;
     float glowStrength = 1.0f, glowHeight = 1.0f;
+    float releaseFade = 0.18f;
+    bool releaseEasing = false;
     int keyColours = themeKeys;
     Rgba whiteKeys { 0.93f, 0.94f, 0.96f, 1.0f }, blackKeys { 0.08f, 0.09f, 0.11f, 1.0f };
 
