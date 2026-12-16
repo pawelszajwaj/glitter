@@ -1,0 +1,57 @@
+// Calm setups (order 500s): slow, quiet looks built from the Phase 4 layers (glassNotes, dust,
+// keyboard rim and soft key glow, drift colouring, soft bloom). Original palettes.
+//
+// V-017 Night Prelude: a black screen, small glass pills in one slowly drifting colour
+// (violet-blue -> green -> gold -> aqua-teal), fine dust wisps and a thin light line along the
+// keys. Tuned against reference frames by eye and by pixel measurements (docs/VISUAL-DIRECTION.md,
+// "Experiment: recreate the Prelude No. 24 look").
+
+#include "BuiltInSetups.h"
+
+namespace glitter::render
+{
+namespace
+{
+/** A built-in written as setup JSON (the same format as a user's file, docs/SETUPS.md), so it
+    can be copied into the setups folder and tweaked by hand. */
+Setup fromJson (const char* json)
+{
+    Setup s;
+    [[maybe_unused]] const auto result = Setup::fromJson (juce::String::fromUTF8 (json), s);
+    jassert (result.wasOk());
+    return s;
+}
+
+Setup nightPrelude()
+{
+    // noteSpeed 285: a note crosses the screen in ~4 s at 2560x1440 and ~3 s at 1920x1080
+    // (the keys take ~20 % of a 16:9 window). Pill middle ~ 83 % of the rim and width ~ 0.87
+    // of a white key at full velocity, as measured on the reference frames.
+    return fromJson (R"({
+      "glitterSetup": 1,
+      "name": "Night Prelude",
+      "description": "Small glass notes in one slowly drifting colour on black, fine dust wisps, a thin light line along the keys.",
+      "noteSpeed": 285,
+      "particleAmount": 1.6,
+      "bloom": true, "bloomAmount": 0.65, "bloomRadius": 0.6, "bloomCompression": 1.0, "bloomReact": 0.3,
+      "theme": { "base": "Midnight", "name": "Night Prelude", "colouring": "drift",
+                 "palette": ["#6B63FF", "#6CFF8A", "#FFCC4A", "#5FF2D8"], "driftSeconds": 45, "driftReact": 0.2,
+                 "backgroundTop": "#000000", "backgroundBottom": "#000000", "keyBed": "#000000",
+                 "whiteKeyTop": "#96A0B2", "whiteKeyBottom": "#64708E",
+                 "blackKeyTop": "#16171C", "blackKeyBottom": "#040405" },
+      "layers": [
+        { "type": "background", "params": { "style": "flat" } },
+        { "type": "glassNotes", "params": { "width": 0.75, "corner": 0.35, "rim": 1.3, "rimWidth": 1.5,
+                                            "fill": 0.55, "halo": 0.45, "fadeZone": 0.12, "fadeTime": 4.0 } },
+        { "type": "dust", "params": { "amount": 2.6, "size": 1.0, "brightness": 2.2, "life": 5.0, "rise": 70,
+                                      "curl": 1.6, "sway": 0.6, "twinkle": 0.6, "heldColumn": true, "react": 0.8 } },
+        { "type": "keyboard", "params": { "rim": true, "rimStrength": 1.5, "rimColour": "drift", "rimReact": 0.5,
+                                          "keyGlowStyle": "glow", "glowStrength": 0.8,
+                                          "releaseEasing": true, "releaseFade": 0.6 } }
+      ]
+    })");
+}
+
+const BuiltInSetupRegistration nightPreludeRegistration { 500, nightPrelude };
+} // namespace
+} // namespace glitter::render

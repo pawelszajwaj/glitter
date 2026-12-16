@@ -4,6 +4,7 @@ set(GLITTER_RENDER_SOURCES
     src/render/BloomEffect.cpp
     src/render/BoltPath.cpp
     src/render/BuiltInSetups.cpp
+    src/render/CalmSetups.cpp           # V-017
     src/render/ColourSetups.cpp
     src/render/DriftClock.cpp           # V-009
     src/render/DustField.cpp
@@ -56,6 +57,7 @@ set(GLITTER_RENDER_SOURCES
 set(GLITTER_RENDER_TEST_SOURCES
     src/render/BoltPath.cpp
     src/render/BuiltInSetups.cpp
+    src/render/CalmSetups.cpp           # V-017
     src/render/ColourSetups.cpp
     src/render/DriftClock.cpp           # V-009
     src/render/DustField.cpp
@@ -79,6 +81,7 @@ set(GLITTER_RENDER_TEST_SOURCES
     src/render/WeatherActivity.cpp
     src/render/WeatherSetups.cpp
     tests/NoteTrailTrackerTests.cpp
+    tests/CalmSetupTests.cpp      # V-017
     tests/ColourSetupTests.cpp
     tests/DriftColouringTests.cpp   # V-008, V-009
     tests/DustFieldTests.cpp      # V-011
