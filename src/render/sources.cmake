@@ -6,6 +6,8 @@ set(GLITTER_RENDER_SOURCES
     src/render/BuiltInSetups.cpp
     src/render/ColourSetups.cpp
     src/render/DriftClock.cpp           # V-009
+    src/render/DustField.cpp
+    src/render/DustLayer.cpp
     src/render/ElementParticles.cpp
     src/render/ElementQuadBatch.cpp
     src/render/ElementSetups.cpp
@@ -51,6 +53,7 @@ set(GLITTER_RENDER_TEST_SOURCES
     src/render/BuiltInSetups.cpp
     src/render/ColourSetups.cpp
     src/render/DriftClock.cpp           # V-009
+    src/render/DustField.cpp
     src/render/ElementParticles.cpp
     src/render/ElementSetups.cpp
     src/render/JsonValues.cpp
@@ -69,6 +72,7 @@ set(GLITTER_RENDER_TEST_SOURCES
     tests/NoteTrailTrackerTests.cpp
     tests/ColourSetupTests.cpp
     tests/DriftColouringTests.cpp   # V-008, V-009
+    tests/DustFieldTests.cpp      # V-011
     tests/ParticleSystemTests.cpp
     tests/SetupEditingTests.cpp   # V-006
     tests/SetupTests.cpp
