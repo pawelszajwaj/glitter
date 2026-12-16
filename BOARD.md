@@ -184,9 +184,9 @@ built-in order range **500s**. Old setups must look unchanged with default param
 | V-007 | Smooth motion: eased trails in/out, rounded ends, eased key-light release | done | v-007-worker | — |
 | V-008 | Soft bloom: `bloomRadius` + hue-keeping highlight compression | done | v-008-009-worker | — |
 | V-009 | Drift colouring in `Theme` (colour taken at strike, current colour for layers) | done | v-008-009-worker | — |
-| V-010 | `glassNotes` layer | in progress | v-010-worker | V-007 |
+| V-010 | `glassNotes` layer | done | v-010-worker | V-007 |
 | V-011 | `dust` layer | done | v-011-worker | — |
-| V-012 | Keyboard rim + soft key glow | in progress | v-012-worker | V-007, V-009 |
+| V-012 | Keyboard rim + soft key glow | done | v-012-worker | V-007, V-009 |
 | V-013 | Dynamics follower (smoothed loudness + pedal for layers) | done | coordinator | — |
 | V-014 | Calm setups: Moonlit, Candlelight, Tidepool, Quartz, Long Evening (+ Paper Lantern) | todo | — | V-008..V-013 |
 | V-015 | *(optional)* Tone down Fire | todo | — | V-008 |
