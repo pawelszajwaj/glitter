@@ -172,6 +172,41 @@ and the colours. The user wants many built-in setups *and* full customization.
 
 ---
 
+## Phase 4 — Calm & elegant (from `docs/VISUAL-DIRECTION.md`)
+
+The user wants smooth, restrained, beautiful visuals: one slowly drifting colour, glass pill
+notes, fine lingering dust, a glowing rim on the keys. **Read `docs/VISUAL-DIRECTION.md`
+first** — it has the principles, the parameters and each task's *Done when*. Calm setups use
+built-in order range **500s**. Old setups must look unchanged with default params.
+
+| ID | Task | Status | Owner | Needs |
+|---|---|---|---|---|
+| V-007 | Smooth motion: eased trails in/out, rounded ends, eased key-light release | in progress | v-007-worker | — |
+| V-008 | Soft bloom: `bloomRadius` + hue-keeping highlight compression | in progress | v-008-009-worker | — |
+| V-009 | Drift colouring in `Theme` (colour taken at strike, current colour for layers) | in progress | v-008-009-worker | — |
+| V-010 | `glassNotes` layer | todo | — | V-007 |
+| V-011 | `dust` layer | in progress | v-011-worker | — |
+| V-012 | Keyboard rim + soft key glow | todo | — | V-007, V-009 |
+| V-013 | Dynamics follower (smoothed loudness + pedal for layers) | todo | coordinator | — |
+| V-014 | Calm setups: Moonlit, Candlelight, Tidepool, Quartz, Long Evening (+ Paper Lantern) | todo | — | V-008..V-013 |
+| V-015 | *(optional)* Tone down Fire | todo | — | V-008 |
+| V-016 | *(deferred)* Shaded keyboard, option B | blocked | — | user says go |
+| V-017 | Night Prelude experiment (Prelude No. 24 look) | todo | — | V-008..V-012 |
+
+- **File ownership for the first round** (to keep merges clean):
+  - **V-008 + V-009** (one worker): `BloomEffect.*`, `Theme.*`, `Renderer.*`, `RenderLayer.h`
+    (`FrameContext`), `RenderSettings.h`, `Setup.*`, and the setup editor in `src/app` for the
+    new theme/bloom controls. Drift works through `frame.noteColours[note]` (set at strike,
+    like velocity colouring) so every existing layer picks it up; also expose the current drift
+    colour in `FrameContext` for rim/dust/haze.
+  - **V-007**: `NoteTrailLayer.*`, `NoteTrailTracker.*`, `KeyboardLayer.*`.
+  - **V-011**: new `DustLayer.*` (+ helpers in its own files), one registration line in
+    `LayerRegistry.cpp`, its lines in `sources.cmake`. Colour from `frame.noteColours`.
+  - Anything else → Requests in the report.
+- Falling notes: parked until MIDI file playback exists (not planned).
+
+---
+
 ## Requests to the coordinator
 
 Changes needed in `src/core` or another lane's folder go here (coordinator adds them on

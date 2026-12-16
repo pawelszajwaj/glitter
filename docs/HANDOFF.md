@@ -41,7 +41,13 @@ starts a fresh coordinator session that begins by reading this file.
   and stream-copy gain 0.07 (Addictive Keys state lost); restored from A-006's backup. Not
   reproducible with the combined build; cause unknown (possibly the user's own copy). Workers
   must back up and restore user settings files they touch.
-- **Running:** visual direction study with the user, session
+- **Phase 4 started (2026-12-16, third coordinator):** study doc merged (9c95c56), tasks
+  V-007..V-017 on the board (calm range 500s confirmed). Workers started: V-008+V-009 (one
+  worker), V-011, V-007 — sessions listed in "Linked sessions" of the coordinator; file
+  ownership in `BOARD.md` Phase 4. Next round: V-010, V-012; coordinator does V-013 (touches
+  `FrameContext`); then V-017, V-014. On each report: review, build, tests, `--demo`, ask the
+  user, merge. Expected merge order: V-008/9 first (Renderer/FrameContext), then V-007, V-011.
+- **Done:** visual direction study with the user, session
   `local_0b4bd73e-3334-41d7-92a9-27b8ab62cc99` ("Visual direction study (with the user)"),
   branch `claude/visual-direction-study-0266f9` (**reported done**: commits f0cc8ea, 3b8038e,
   doc only). Proposed tasks V-007..V-017 (V-017 = "Night Prelude", recreating the Chopin
