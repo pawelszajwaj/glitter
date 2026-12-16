@@ -5,9 +5,11 @@ feel like the calm piano videos in the SeeMusic gallery: *not super colourful, v
 very pretty; it does not do much, but it does that beautifully.* This page says **why** those
 videos work, in terms we can build, and turns that into Glitter's own designs.
 
-**Rule, unchanged:** nothing is copied from SeeMusic, Embers, Synthesia or any other product:
-no names, no assets, no look-alike presets. We take *principles* (restraint, one colour at a
-time, soft light) and design our own shapes, colours and motion.
+**Rule (updated by the user, 2026-12-16, see `CLAUDE.md`):** strong inspiration from other
+visualizers is fine, including a very similar look and feel. What we never do: use their
+files (images, logos, code) or their product names. Everything here is drawn by our own code;
+setup names are our own. One setup (below, "Night Prelude") is an open experiment in
+recreating a single video's look as closely as we can.
 
 ## What was studied
 
@@ -53,8 +55,8 @@ shoots.
 **The keyboard is the stage.** A thin line of light runs along the top edge of the keys in the
 current colour. A pressed key glows softly in that colour (the light spills a little into its
 neighbours), and a soft haze rises above it. In those videos the keyboard looks real largely
-because it is *filmed* (a real piano with real hands composited under the visuals), which we
-cannot and should not imitate; we draw ours.
+because it is *filmed* (a real piano with real hands composited under the visuals). We have no
+camera on the piano, so we draw ours (see "Realistic keyboard").
 
 **Motion is slow and even.** Notes move at a steady, calm speed and fade gently; nothing pops
 in or out. The video follows dynamics through brightness and the amount of dust, not through
@@ -84,6 +86,8 @@ Screenshots: `--demo --listen-only --setup Midnight / Aurora / Fire / Water / Ra
   below), not a full 3D piano.
 - **Note direction:** keep notes **rising** (Glitter is live only for now). A falling mode
   "would be nice" later if it is not too hard; parked (see the end).
+- **Recreation experiment:** try recreating one video's look as closely as possible; the user
+  picked **Chopin Prelude No. 24** (setup "Night Prelude", task V-017).
 
 ## Principles for Glitter's calm setups
 
@@ -203,6 +207,80 @@ A smoothed loudness value (recent velocities × note density, 1–2 s smoothing)
 state available to every layer each frame, so glow, dust and rim can follow the music.
 Probably lives in `FrameContext` (render) and reads `KeyboardState` (core, read only).
 
+## Experiment: recreate the Prelude No. 24 look ("Night Prelude")
+
+The user asked to try copying one video's look as closely as possible, to see if we can; they
+picked **Chopin Prelude No. 24** (the simplest look). Our own code and drawings only, no
+frames or files from the video in Glitter, and the setup gets our own name: **Night Prelude**.
+Reference frames for comparing: `visual-direction/ref-prelude24-green.png` and
+`ref-prelude24-gold.png` in the shared notes folder (team use only, not committed).
+
+### What the video shows, measured from the frames (854×480 video)
+
+- **Screen:** pure black (`#000000`) everywhere above the keys; no vignette, no haze except
+  right above lit keys. Keys take the bottom ~20 % of the frame; the visuals use the ~55 %
+  above them.
+- **Notes:** about **0.7 of a white-key width** wide. A short note is an almost square pill
+  (corner radius ≈ 35 % of the width); long notes are tall capsules. Each pill: a bright
+  ~1.5 px rim in the current colour, a middle at ≈ 35–45 % brightness in the same hue, a
+  tight halo (≈ 3–4 px). Notes travel at a steady speed (roughly a screen-height in 3–4 s;
+  check with a stopwatch on the video); no easing in mid-flight.
+- **Colour:** one hue for everything, changing slowly through the piece. Seen: violet-blue
+  (start, about `#6B63FF`) → green (0:20, about `#6CFF8A`) → gold (1:02, about `#FFCC4A`) →
+  aqua-teal (1:52, about `#5FF2D8`). Roughly one change every 40–50 s, smooth, no jumps.
+- **Dust:** very fine points (1–2 px) in the current colour, slightly lighter; they rise in
+  thin wisps from where notes hit the keys and swirl slowly; a held note gets a faint vertical
+  column of dust above it. Dust lasts a few seconds and fades, never bursts.
+- **Keyboard:** a thin (~2 px) bright line in the current colour along the top of the keys
+  with a soft ~10 px glow above it. White keys light grey with a faint cool tint, darker toward
+  the front; black keys near-black. A pressed key does **not** turn a flat colour: it gets a
+  pale, almost white glow tinted with the current colour, brightest at the top of the key, plus
+  a soft light column rising from it.
+- **Glow:** small; many notes together never wash out to white.
+
+### The setup (Glitter terms)
+
+Rising notes instead of falling (Glitter is live); everything else as close as we can.
+
+```json
+{
+  "glitterSetup": 1,
+  "name": "Night Prelude",
+  "noteSpeed": 150,
+  "particleAmount": 1,
+  "bloom": true, "bloomAmount": 0.6,
+  "theme": { "base": "Midnight", "colouring": "drift",
+             "palette": ["#6B63FF", "#6CFF8A", "#FFCC4A", "#5FF2D8"], "driftSeconds": 45,
+             "backgroundTop": "#000000", "backgroundBottom": "#000000",
+             "whiteKeyTop": "#E4E8F0", "whiteKeyBottom": "#B8BECB",
+             "blackKeyTop": "#1A1A1E", "blackKeyBottom": "#050506" },
+  "layers": [
+    { "type": "background", "params": { "style": "flat" } },
+    { "type": "glassNotes", "params": { "width": 0.7, "corner": 0.35, "rim": 1.2,
+                                        "rimWidth": 1.5, "fill": 0.4, "halo": 0.5 } },
+    { "type": "dust", "params": { "amount": 1.0, "size": 0.6, "life": 3.0, "rise": 50,
+                                  "curl": 1.0, "heldColumn": true } },
+    { "type": "keyboard", "params": { "rim": true, "rimStrength": 1.0, "rimColour": "drift",
+                                      "keyGlowStyle": "glow", "glowStrength": 0.8 } }
+  ]
+}
+```
+(`glassNotes`, `dust`, `drift`, `rim`, `keyGlowStyle` and `heldColumn` are the new features
+from this page; `noteSpeed` and colours are starting points to tune against the frames.)
+
+### What it needs
+
+| Part of the look | Glitter feature | Status |
+|---|---|---|
+| black screen | `background` flat | exists |
+| pill notes with rim and dim middle | `glassNotes` | new (V-010) |
+| one drifting colour, kept per note | Theme `drift` | new (V-009) |
+| fine rising, swirling dust; column over held notes | `dust` (+ `heldColumn`) | new (V-011) |
+| top-of-keys light line, pale glow on pressed keys | keyboard `rim`, `keyGlowStyle` | new (V-012) |
+| small glow that keeps colour | bloom radius + compression | new (V-008) |
+| grey-blue keys with darker front | theme key colours | exists; option B keyboard would get closer |
+| real hands, filmed piano | — | not possible (no camera) |
+
 ## Realistic keyboard (deferred; option B chosen for later)
 
 All feasible in real-time OpenGL with no photos:
@@ -241,7 +319,9 @@ state, and 60+ fps at 1080p.
 | V-014 | **Calm setups**: Moonlit, Candlelight, Tidepool, Quartz, Long Evening (+ Paper Lantern) in a new "calm" order range | V-008 – V-013 | all load by `--setup`, names unique (unit test), screenshots of each in `--demo`; the user picks favourites and tunes by eye |
 | V-015 | *(optional)* **Tone down Fire**: less white-out, smaller floor glow | V-008 | user agrees Fire looks less kitschy |
 | V-016 | *(deferred)* **Shaded keyboard, option B** | user says go | see "Realistic keyboard" B; key-down dip and note light on keys; fps unchanged within 5 % |
+| V-017 | **Night Prelude experiment**: recreate the Prelude No. 24 look as closely as possible (see the experiment section) | V-008 – V-012 | a side-by-side screenshot of Glitter's `--demo` with Night Prelude and a frame of the video looks close (same black screen, pill size and rim, single drifting colour, dust wisps, keyboard rim line); the user agrees |
 | — | *(parked)* falling-notes mode | MIDI file playback | — |
 
 Order suggestion: V-009 and V-008 first (they change the feel most for the least work), then
-V-010 + V-011 in parallel (separate files), then V-012/V-013, then V-014 to put it together.
+V-010 + V-011 in parallel (separate files), then V-012/V-013, then V-017 (Night Prelude: the quickest way to
+see all the new pieces working together and judge them against a real reference) and V-014.
