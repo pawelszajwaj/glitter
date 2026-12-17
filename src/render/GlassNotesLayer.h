@@ -44,6 +44,14 @@ namespace glitter::render
       fadeZone  0–1 (0.4)       part of the space above the keys (from the top) where notes fade
       growTime  0–0.5 s (0.08)  grow-in at the strike
       fadeTime  0.2–4 s (1.2)   fade-out after the note lets go of the key
+      noFade    (off)           V-018: a released note stays at full brightness while it rises;
+                                only the top fade zone fades it as it leaves the screen
+      pedal     app / held / full / lines / off (app)
+                                V-018: the pedal-held part. app = RenderSettings::pedal;
+                                held = 60 %; full = like a held key; lines = dim stem;
+                                off = the note lets go at the finger release
+      velocitySize        0–1 (1)  V-018: how much velocity changes the width (0 = all alike)
+      velocityBrightness  0–1 (1)  V-018: how much velocity changes brightness (0 = all full)
 */
 class GlassNotesLayer final : public RenderLayer
 {
@@ -60,7 +68,9 @@ public:
 private:
     float width = 0.7f, corner = 0.35f, rim = 1.0f, rimWidth = 1.5f, fill = 0.3f, halo = 0.6f,
           react = 0.0f, fadeZone = 0.4f, growTime = 0.08f, fadeTime = 1.2f;
-    bool facets = false;
+    bool facets = false, noFade = false;
+    float velocitySize = 1.0f, velocityBrightness = 1.0f;
+    GlassNoteShape::PedalMode pedalMode = GlassNoteShape::PedalMode::app;
 
     struct Vertex
     {
