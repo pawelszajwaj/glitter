@@ -66,6 +66,11 @@ starts a fresh coordinator session that begins by reading this file.
   setups go in the same file). Gaps → **V-018** on the board (glassNotes no-fade, pedal param,
   velocity toggle), not started: the user paused (usage limit). **Next:** V-018, then V-014.
   Old worktrees/branches (lanes, V-0xx, integration-*) can be cleaned up when the user agrees.
+- **V-018 + V-019 merged** (branch `integration-phase4c`): glassNotes `noFade`, `pedal`,
+  `velocitySize/Brightness`; dust `wisp`, `sparkle`, `trail`, `streaks`, `haze`, `colourLag`.
+  Night Prelude uses both (notes stay bright, dust in curved clumps with haze, dust one colour
+  behind). 60 fps / 0 steady allocs. Still close-not-matched: key height (layout, ~20.5 % vs
+  26 %), lit-key strength. **Next:** V-014 calm setups in `CalmSetups.cpp`.
 - **Done:** visual direction study with the user, session
   `local_0b4bd73e-3334-41d7-92a9-27b8ab62cc99` ("Visual direction study (with the user)"),
   branch `claude/visual-direction-study-0266f9` (**reported done**: commits f0cc8ea, 3b8038e,
