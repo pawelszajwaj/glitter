@@ -48,8 +48,10 @@ Setup nightPrelude()
                                             "fill": 0.55, "halo": 0.45, "fadeZone": 0.12, "fadeTime": 4.0,
                                             "noFade": true, "pedal": "off",
                                             "velocitySize": 0.0, "velocityBrightness": 0.2 } },
-        { "type": "dust", "params": { "amount": 2.6, "size": 1.0, "brightness": 2.2, "life": 5.0, "rise": 70,
-                                      "curl": 1.6, "sway": 0.6, "twinkle": 0.6, "heldColumn": true, "react": 0.8 } },
+        { "type": "dust", "params": { "amount": 3.0, "size": 0.9, "brightness": 2.6, "life": 5.0, "rise": 65,
+                                      "curl": 1.2, "sway": 0.4, "twinkle": 0.6, "heldColumn": true, "react": 0.8,
+                                      "wisp": 0.85, "sparkle": 0.5, "trail": 0.6, "streaks": 0.35, "haze": 0.5,
+                                      "colourLag": 15 } },
         { "type": "keyboard", "params": { "rim": true, "rimStrength": 1.5, "rimColour": "drift", "rimReact": 0.5,
                                           "keyGlowStyle": "glow", "glowStrength": 0.8,
                                           "releaseEasing": true, "releaseFade": 0.6 } }
