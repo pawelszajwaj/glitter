@@ -26,7 +26,10 @@ Setup nightPrelude()
 {
     // noteSpeed 285: a note crosses the screen in ~4 s at 2560x1440 and ~3 s at 1920x1080
     // (the keys take ~20 % of a 16:9 window). Pill middle ~ 83 % of the rim and width ~ 0.87
-    // of a white key at full velocity, as measured on the reference frames.
+    // of a white key (velocity no longer changes it), as measured on the reference frames.
+    // V-018: notes stay bright all the way up (noFade) and end at the finger release whatever
+    // the app's pedal display (pedal "off": the video's pills stay short under the pedal);
+    // velocity barely changes brightness and not the width (the video's pills are uniform).
     return fromJson (R"({
       "glitterSetup": 1,
       "name": "Night Prelude",
@@ -42,7 +45,9 @@ Setup nightPrelude()
       "layers": [
         { "type": "background", "params": { "style": "flat" } },
         { "type": "glassNotes", "params": { "width": 0.75, "corner": 0.35, "rim": 1.3, "rimWidth": 1.5,
-                                            "fill": 0.55, "halo": 0.45, "fadeZone": 0.12, "fadeTime": 4.0 } },
+                                            "fill": 0.55, "halo": 0.45, "fadeZone": 0.12, "fadeTime": 4.0,
+                                            "noFade": true, "pedal": "off",
+                                            "velocitySize": 0.0, "velocityBrightness": 0.2 } },
         { "type": "dust", "params": { "amount": 2.6, "size": 1.0, "brightness": 2.2, "life": 5.0, "rise": 70,
                                       "curl": 1.6, "sway": 0.6, "twinkle": 0.6, "heldColumn": true, "react": 0.8 } },
         { "type": "keyboard", "params": { "rim": true, "rimStrength": 1.5, "rimColour": "drift", "rimReact": 0.5,

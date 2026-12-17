@@ -17,7 +17,6 @@ const LayerRegistration registration { LayerType::of<GlassNotesLayer> ("glassNot
 constexpr float blackKeyNoteWidth = 0.8f;   // a black key's note, relative to a white key's
 constexpr float haloPixels = 7.0f;          // logical pixels per unit of `halo`
 constexpr float haloStrength = 0.45f;       // halo brightness next to the rim, relative to the rim
-constexpr float heldPedalDim = 0.6f;        // held: brightness of the pedal-held part
 constexpr float stemBrightness = 0.5f;      // lines: brightness of the stem
 constexpr float highlightPeriod = 260.0f;   // facets: logical pixels risen per highlight sweep
 
@@ -142,7 +141,11 @@ ParamSpecs GlassNotesLayer::getParamSpecs()
              ParamSpec::number ("react", "Follows the music (0 = steady)", 0.0f, 0.0f, 2.0f),
              ParamSpec::number ("fadeZone", "Fade zone at the top", 0.4f, 0.0f, 1.0f),
              ParamSpec::number ("growTime", "Grow-in time (s)", 0.08f, 0.0f, 0.5f),
-             ParamSpec::number ("fadeTime", "Fade-out time (s)", 1.2f, 0.2f, 4.0f) };
+             ParamSpec::number ("fadeTime", "Fade-out time (s)", 1.2f, 0.2f, 4.0f),
+             ParamSpec::toggle ("noFade", "Stay bright to the top", false),
+             ParamSpec::choice ("pedal", "Pedal-held part", { "app", "held", "full", "lines", "off" }, 0),
+             ParamSpec::number ("velocitySize", "Velocity -> width", 1.0f, 0.0f, 1.0f),
+             ParamSpec::number ("velocityBrightness", "Velocity -> brightness", 1.0f, 0.0f, 1.0f) };
 }
 
 void GlassNotesLayer::applyParams (const LayerParams& p)
@@ -158,6 +161,10 @@ void GlassNotesLayer::applyParams (const LayerParams& p)
     fadeZone = p.getNumber ("fadeZone", 0.4f);
     growTime = p.getNumber ("growTime", 0.08f);
     fadeTime = p.getNumber ("fadeTime", 1.2f);
+    noFade = p.getToggle ("noFade", false);
+    pedalMode = static_cast<GlassNoteShape::PedalMode> (juce::jlimit (0, 4, p.getChoice ("pedal", 0)));
+    velocitySize = p.getNumber ("velocitySize", 1.0f);
+    velocityBrightness = p.getNumber ("velocityBrightness", 1.0f);
 }
 
 void GlassNotesLayer::contextCreated (juce::OpenGLContext& context)
@@ -250,7 +257,13 @@ void GlassNotesLayer::render (const FrameContext& frame)
     params.width = width;
     params.growTime = growTime;
     params.fadeTime = fadeTime;
-    params.pedal = frame.settings.pedal;
+    params.noFade = noFade;
+    params.velocitySize = velocitySize;
+    params.velocityBrightness = velocityBrightness;
+
+    // V-018: the setup can decide how the pedal-held part looks; "app" follows the app setting.
+    const auto pedalLook = GlassNoteShape::resolvePedal (pedalMode, frame.settings.pedal);
+    params.pedal = pedalLook.display;
 
     GlassNoteShape::Geometry g;
     g.keyTop = area.getY();
@@ -286,7 +299,7 @@ void GlassNotesLayer::render (const FrameContext& frame)
         const auto band = (1.0f - 2.0f * phase) * (hy + 1.1f * hx);
 
         addPill ({ key.getCentreX(), pill.top, pill.bottom, pill.width, colour.withAlpha (pill.brightness),
-                   pill.pedalFrom, heldPedalDim, band },
+                   pill.pedalFrom, pedalLook.dim, band },
                  s, rimLevel, haloLevel);
 
         if (pill.hasStem)

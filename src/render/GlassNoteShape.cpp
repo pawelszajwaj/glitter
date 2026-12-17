@@ -8,10 +8,31 @@ float GlassNoteShape::smoothstep (float t) noexcept
     return t * t * (3.0f - 2.0f * t);
 }
 
+float GlassNoteShape::effectiveVelocity (float velocity, float amount) noexcept
+{
+    return 1.0f - juce::jlimit (0.0f, 1.0f, amount) * (1.0f - juce::jlimit (0.0f, 1.0f, velocity));
+}
+
+GlassNoteShape::PedalLook GlassNoteShape::resolvePedal (PedalMode mode, RenderSettings::PedalDisplay appSetting) noexcept
+{
+    using PedalDisplay = RenderSettings::PedalDisplay;
+
+    switch (mode)
+    {
+        case PedalMode::held:  return { PedalDisplay::held, heldPedalDim };
+        case PedalMode::full:  return { PedalDisplay::held, 1.0f };
+        case PedalMode::lines: return { PedalDisplay::lines, heldPedalDim };
+        case PedalMode::off:   return { PedalDisplay::off, heldPedalDim };
+        case PedalMode::app:   break;
+    }
+
+    return { appSetting, heldPedalDim };
+}
+
 double GlassNoteShape::removeBefore (const Params& p, const Geometry& g, float margin) noexcept
 {
     const auto offView = g.now - (double) ((g.keyTop + margin) / juce::jmax (1.0f, g.pixelsPerSecond));
-    return juce::jmax (offView, g.now - (double) p.fadeTime);
+    return p.noFade ? offView : juce::jmax (offView, g.now - (double) p.fadeTime);
 }
 
 GlassPill GlassNoteShape::compute (const NoteTrail& trail, const Params& p, const Geometry& g) noexcept
@@ -37,20 +58,21 @@ GlassPill GlassNoteShape::compute (const NoteTrail& trail, const Params& p, cons
     const auto grow = p.growTime > 0.0f ? smoothstep ((float) ((g.now - trail.start) / (double) p.growTime)) : 1.0f;
     auto fade = 1.0f;
 
-    if (letGo)
+    if (letGo && ! p.noFade)
     {
         const auto from = letGoAtRelease ? trail.release : trail.end;
         const auto u = p.fadeTime > 0.0f ? juce::jlimit (0.0f, 1.0f, (float) ((g.now - from) / (double) p.fadeTime)) : 1.0f;
         fade = (1.0f - u) * (1.0f - u);
     }
 
-    const auto velocity = juce::jlimit (0.0f, 1.0f, trail.velocity);
-    pill.brightness = (minBrightness + (1.0f - minBrightness) * velocity) * grow * fade;
+    const auto brightVelocity = effectiveVelocity (trail.velocity, p.velocityBrightness);
+    const auto sizeVelocity = effectiveVelocity (trail.velocity, p.velocitySize);
+    pill.brightness = (minBrightness + (1.0f - minBrightness) * brightVelocity) * grow * fade;
 
     if (pill.brightness <= 0.0f)
         return pill;
 
-    pill.width = g.keyWidth * p.width * (minVelocityWidth + velocityWidthSpan * velocity)
+    pill.width = g.keyWidth * p.width * (minVelocityWidth + velocityWidthSpan * sizeVelocity)
                  * (growStartWidth + (1.0f - growStartWidth) * grow);
 
     if (pill.width <= 0.0f)

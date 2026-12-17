@@ -198,6 +198,114 @@ public:
             slow.fadeTime = 20.0f;
             expectWithinAbsoluteError (GlassNoteShape::removeBefore (slow, g, 0.0f), 100.0 - 8.0, 1.0e-6);
         }
+
+        // V-018 ---------------------------------------------------------------------------------
+
+        beginTest ("V-018 defaults: no new option changes anything");
+        {
+            const GlassNoteShape::Params defaults;
+            expect (! defaults.noFade);
+            expectEquals (defaults.velocitySize, 1.0f);
+            expectEquals (defaults.velocityBrightness, 1.0f);
+
+            // Amount 1 = velocity as it is.
+            for (float v : { 0.0f, 0.3f, 0.77f, 1.0f })
+                expectWithinAbsoluteError (GlassNoteShape::effectiveVelocity (v, 1.0f), v, 1.0e-6f);
+
+            // Pedal "app" follows the app setting with the old 60 % dimming.
+            for (auto app : { PedalDisplay::off, PedalDisplay::held, PedalDisplay::lines })
+            {
+                const auto look = GlassNoteShape::resolvePedal (GlassNoteShape::PedalMode::app, app);
+                expect (look.display == app);
+                expectWithinAbsoluteError (look.dim, 0.6f, 1.0e-6f);
+            }
+        }
+
+        beginTest ("V-018 noFade: full brightness while rising, removed only off the view");
+        {
+            auto noFade = params;
+            noFade.noFade = true;
+
+            for (double t : { 12.0, 12.6, 13.3, 15.0, 19.0 })
+            {
+                g.now = t;
+                const auto p = GlassNoteShape::compute (pedalled, noFade, g);
+                expect (p.visible, "still on screen at " + juce::String (t));
+                expectWithinAbsoluteError (p.brightness, 1.0f, 1.0e-4f);
+                expectWithinAbsoluteError (p.bottom, 800.0f - (float) (t - 12.0) * 100.0f, 1.0e-2f, "keeps rising");
+            }
+
+            g.now = 20.1;   // bottom (end at 12) has risen past the top
+            expect (! GlassNoteShape::compute (pedalled, noFade, g).visible, "gone once off the top");
+
+            // The grow-in still eases.
+            g.now = 10.04;
+            expectWithinAbsoluteError (GlassNoteShape::compute (held, noFade, g).brightness, 0.5f, 1.0e-4f);
+
+            // Pedal off + noFade: lets go at the finger release, no fade either.
+            auto sounding = held;
+            sounding.released = true;
+            sounding.release = 11.0;
+            noFade.pedal = PedalDisplay::off;
+            g.now = 11.6;
+            const auto off = GlassNoteShape::compute (sounding, noFade, g);
+            expectWithinAbsoluteError (off.bottom, 740.0f, 1.0e-3f);
+            expectWithinAbsoluteError (off.brightness, 1.0f, 1.0e-4f);
+
+            // Removal waits for the note to leave the view (800 px at 100 px/s), not fadeTime.
+            noFade.fadeTime = 1.2f;
+            g.now = 100.0;
+            expectWithinAbsoluteError (GlassNoteShape::removeBefore (noFade, g, 0.0f), 100.0 - 8.0, 1.0e-6);
+        }
+
+        beginTest ("V-018 pedal modes: held 60 %, full like a held key, lines, off");
+        {
+            using Mode = GlassNoteShape::PedalMode;
+
+            const auto heldLook = GlassNoteShape::resolvePedal (Mode::held, PedalDisplay::off);
+            expect (heldLook.display == PedalDisplay::held, "ignores the app setting");
+            expectWithinAbsoluteError (heldLook.dim, 0.6f, 1.0e-6f);
+
+            const auto fullLook = GlassNoteShape::resolvePedal (Mode::full, PedalDisplay::lines);
+            expect (fullLook.display == PedalDisplay::held);
+            expectWithinAbsoluteError (fullLook.dim, 1.0f, 1.0e-6f);
+
+            expect (GlassNoteShape::resolvePedal (Mode::lines, PedalDisplay::held).display == PedalDisplay::lines);
+            expect (GlassNoteShape::resolvePedal (Mode::off, PedalDisplay::held).display == PedalDisplay::off);
+
+            // Full: the pedal-held part stays on the key in one pill (dim 1 = no step).
+            auto p = params;
+            p.pedal = fullLook.display;
+            g.now = 12.5;
+            const auto pill = GlassNoteShape::compute (pedalled, p, g);
+            expectWithinAbsoluteError (pill.top, 550.0f, 1.0e-3f);
+            expectWithinAbsoluteError (pill.bottom, 750.0f, 1.0e-3f);
+            expect (! pill.hasStem);
+        }
+
+        beginTest ("V-018 velocity amount: 0 makes every pill the same width and brightness");
+        {
+            auto uniform = params;
+            uniform.velocitySize = 0.0f;
+            uniform.velocityBrightness = 0.0f;
+            g.now = 11.0;
+
+            auto soft = held;
+            soft.velocity = 0.1f;
+            const auto loud = GlassNoteShape::compute (held, uniform, g);
+            const auto quiet = GlassNoteShape::compute (soft, uniform, g);
+            expectWithinAbsoluteError (quiet.width, loud.width, 1.0e-4f);
+            expectWithinAbsoluteError (quiet.brightness, loud.brightness, 1.0e-4f);
+            expectWithinAbsoluteError (quiet.brightness, 1.0f, 1.0e-4f, "as if struck at full velocity");
+
+            // Each can be set on its own; 0.5 = half the effect.
+            auto sizeOnly = params;
+            sizeOnly.velocityBrightness = 0.0f;
+            const auto a = GlassNoteShape::compute (soft, sizeOnly, g);
+            expect (a.width < loud.width);
+            expectWithinAbsoluteError (a.brightness, 1.0f, 1.0e-4f);
+            expectWithinAbsoluteError (GlassNoteShape::effectiveVelocity (0.2f, 0.5f), 0.6f, 1.0e-6f);
+        }
     }
 };
 

@@ -38,6 +38,13 @@ public:
             expect (types == juce::StringArray { "background", "glassNotes", "dust", "keyboard" }, types.joinIntoString (", "));
             expect (s->layers[1].params.contains ("fill"), "layer params are read");
 
+            // V-018: notes stay bright to the top, end at the finger release, uniform pills.
+            const auto& glass = s->layers[1].params;
+            expect ((bool) glass["noFade"], "noFade on");
+            expectEquals (glass["pedal"].toString(), juce::String ("off"));
+            expectWithinAbsoluteError ((float) glass["velocitySize"], 0.0f, 0.001f);
+            expect ((float) glass["velocityBrightness"] <= 0.3f, "velocity barely changes brightness");
+
             Setup back;
             expect (Setup::fromJson (s->toJson(), back).wasOk());
             expect (back == *s, "round-trips");
