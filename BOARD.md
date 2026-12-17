@@ -193,6 +193,7 @@ built-in order range **500s**. Old setups must look unchanged with default param
 | V-016 | *(deferred)* Shaded keyboard, option B | blocked | — | user says go |
 | V-017 | Night Prelude experiment (Prelude No. 24 look) | done | v-017-worker | V-008..V-012 |
 | V-018 | glassNotes follow-up for Night Prelude: `noFade`, own pedal param, velocity toggle; retune Night Prelude | in progress | v-018-worker | V-017 |
+| V-019 | Dust closer to the Prelude video: wisps/streaks, soft haze, density, colour lag | in progress | v-019-worker | V-011 |
 
 - **File ownership for the first round** (to keep merges clean):
   - **V-008 + V-009** (one worker): `BloomEffect.*`, `Theme.*`, `Renderer.*`, `RenderLayer.h`
@@ -221,6 +222,10 @@ built-in order range **500s**. Old setups must look unchanged with default param
      display draws pedal-held parts at 60 %);
   3. optional toggle to stop velocity changing pill width/brightness.
   Then set them in Night Prelude. Side-by-side evidence: session notes folder `v-017/`.
+- **V-018 / V-019 run in parallel.** V-018 owns `GlassNotesLayer.*`, `GlassNoteShape.*`,
+  `StrikeColours.*`, `CalmSetups.cpp`. V-019 owns `DustLayer.*`, `DustField.*`, dust tests; it
+  doesn't edit `CalmSetups.cpp` but reports the Night Prelude dust params, which the
+  coordinator applies after merging V-018.
 - Falling notes: parked until MIDI file playback exists (not planned).
 
 ---
