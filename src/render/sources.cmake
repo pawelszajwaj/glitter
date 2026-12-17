@@ -8,6 +8,7 @@ set(GLITTER_RENDER_SOURCES
     src/render/ColourSetups.cpp
     src/render/DriftClock.cpp           # V-009
     src/render/DustField.cpp
+    src/render/DustHaze.cpp             # V-019
     src/render/DustLayer.cpp
     src/render/DynamicsFollower.cpp     # V-013
     src/render/ElementParticles.cpp
@@ -18,6 +19,7 @@ set(GLITTER_RENDER_SOURCES
     src/render/ElementStrikeLayer.cpp
     src/render/ElementTrailLayer.cpp
     src/render/CloudLayer.cpp
+    src/render/ColourHistory.cpp        # V-019
     src/render/FogLayer.cpp
     src/render/FrameAllocationCounter.cpp
     src/render/GlassNoteShape.cpp       # V-010
@@ -60,7 +62,9 @@ set(GLITTER_RENDER_TEST_SOURCES
     src/render/CalmSetups.cpp           # V-017
     src/render/ColourSetups.cpp
     src/render/DriftClock.cpp           # V-009
+    src/render/ColourHistory.cpp        # V-019
     src/render/DustField.cpp
+    src/render/DustHaze.cpp             # V-019
     src/render/DynamicsFollower.cpp     # V-013
     src/render/ElementParticles.cpp
     src/render/ElementSetups.cpp
@@ -85,6 +89,7 @@ set(GLITTER_RENDER_TEST_SOURCES
     tests/ColourSetupTests.cpp
     tests/DriftColouringTests.cpp   # V-008, V-009
     tests/DustFieldTests.cpp      # V-011
+    tests/DustLookTests.cpp       # V-019
     tests/DynamicsFollowerTests.cpp   # V-013
     tests/GlassNotesTests.cpp     # V-010
     tests/KeyboardLightTests.cpp      # V-012

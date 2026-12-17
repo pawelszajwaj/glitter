@@ -18,7 +18,10 @@ bool DustField::spawn (const DustMote& m) noexcept
     if (count >= capacity)
         return false;
 
-    motes[static_cast<size_t> (count++)] = m;
+    auto& d = motes[static_cast<size_t> (count++)];
+    d = m;
+    d.tail1x = d.tail2x = m.x;
+    d.tail1y = d.tail2y = m.y;
     return true;
 }
 
@@ -42,6 +45,11 @@ float DustField::riseEaseAt (float age) noexcept
 {
     const float k = std::clamp (age / riseEaseSeconds, 0.0f, 1.0f);
     return k * k * (3.0f - 2.0f * k);   // smoothstep
+}
+
+float DustField::headingAt (float heading, float bend, float age) noexcept
+{
+    return std::clamp (heading + bend * std::min (age, bendSeconds), -maxHeading, maxHeading);
 }
 
 float DustField::fadeAt (float age, float life) noexcept
@@ -92,13 +100,39 @@ void DustField::update (float dt, double time, const Motion& motion, float top) 
         const float wave = fastSin (0.9f * t + p * 1.7f + m.y * waveK);
 
         const float ease = riseEaseAt (m.age);
-        const float driftX = m.freedom * ease * (u * curlSpeed + wave * swaySpeed);
-        const float driftY = m.freedom * ease * v * curlSpeed * 0.6f - motion.rise * ease;
+        float riseX = 0.0f, riseY = -1.0f;
+
+        if (m.heading != 0.0f || m.bend != 0.0f)
+        {
+            const float h = headingAt (m.heading, m.bend, m.age);
+            riseX = fastSin (h);
+            riseY = -fastCos (h);
+        }
+
+        const float riseSpeed = motion.rise * ease * m.speed;
+        const float driftX = m.freedom * ease * (u * curlSpeed + wave * swaySpeed) + riseX * riseSpeed;
+        const float driftY = m.freedom * ease * v * curlSpeed * 0.6f + riseY * riseSpeed;
 
         m.x += (m.vx + driftX) * dt;
         m.y += (m.vy + driftY) * dt;
         m.vx *= decay;
         m.vy *= decay;
+
+        if (m.trail > 0.0f)
+        {
+            // First-order followers: at a steady speed each lags exactly speed × trail behind.
+            const float k = dt / (m.trail + dt);
+            m.tail1x += (m.x - m.tail1x) * k;
+            m.tail1y += (m.y - m.tail1y) * k;
+            m.tail2x += (m.tail1x - m.tail2x) * k;
+            m.tail2y += (m.tail1y - m.tail2y) * k;
+        }
+        else
+        {
+            m.tail1x = m.tail2x = m.x;
+            m.tail1y = m.tail2y = m.y;
+        }
+
         ++i;
     }
 }
