@@ -35,6 +35,7 @@ set(GLITTER_RENDER_SOURCES
     src/render/MotesLayer.cpp
     src/render/NoteTrailLayer.cpp
     src/render/NoteTrailTracker.cpp
+    src/render/PaletteSetups.cpp        # V-021
     src/render/ParticleLayer.cpp
     src/render/ParticleSystem.cpp
     src/render/QuadBatch.cpp
@@ -75,6 +76,7 @@ set(GLITTER_RENDER_TEST_SOURCES
     src/render/LayerRegistry.cpp
     src/render/LightningBolt.cpp
     src/render/NoteTrailTracker.cpp
+    src/render/PaletteSetups.cpp        # V-021
     src/render/ParticleSystem.cpp
     src/render/Setup.cpp
     src/render/SetupLibrary.cpp
@@ -93,6 +95,7 @@ set(GLITTER_RENDER_TEST_SOURCES
     tests/DynamicsFollowerTests.cpp   # V-013
     tests/GlassNotesTests.cpp     # V-010
     tests/KeyboardLightTests.cpp      # V-012
+    tests/PaletteSetupTests.cpp   # V-021
     tests/ParticleSystemTests.cpp
     tests/SetupEditingTests.cpp   # V-006
     tests/SetupTests.cpp
