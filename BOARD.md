@@ -230,6 +230,58 @@ built-in order range **500s**. Old setups must look unchanged with default param
 
 ---
 
+## Phase 5 — Setup groups and palettes (user, 2026-12-18)
+
+| ID | Task | Status | Owner | Needs |
+|---|---|---|---|---|
+| V-020 | Setup groups: new, pretty setups apart from the older ones; quick switching | todo | — | — |
+| V-021 | Palette setups from the user's four posters | todo | — | — |
+
+**File ownership (they can run in parallel):** V-020 owns `SetupLibrary.*`, `BuiltInSetups.*`,
+`tests/SetupTests.cpp` and `src/app`. V-021 owns a new `src/render/PaletteSetups.cpp`, a new
+`tests/PaletteSetupTests.cpp` and their lines in `sources.cmake`. Neither changes layers,
+`Theme.*`, `Renderer.*` or `CalmSetups.cpp`.
+
+- **V-020** — the user finds the new setups "very, very pretty" and the older ones "not so
+  pretty" and wants them separated. The full GUI comes much later; this is the quick version.
+  Coordinator's proposal (names and the Ctrl+F6 key are not confirmed by the user):
+  - Three groups: **Featured** (built-ins with order 500 and up: calm, palettes), **Basic** (all
+    older built-ins, Midnight to Sunrise), **My setups** (the user's JSON files).
+  - F6 / Shift+F6 step through the current group only and wrap inside it. Ctrl+F6 goes to the
+    next non-empty group, back to the setup last shown there (else its first).
+  - The name pop-up shows group and position, e.g. "Featured: Night Prelude (1 of 5)".
+  - The right-click menu, the settings picker and the editor's list show the groups, Featured first.
+  - Keep Midnight at library index 0 (the default; existing tests rely on it).
+  - *Done when:* F6, Shift+F6 and Ctrl+F6 are checked in the running app (messages to Glitter's
+    own window only) and the report says plainly whether Shift+F6 worked before the change;
+    unit tests cover groups, wrapping and an empty "My setups"; the shortcut texts are updated.
+- **V-021** — four setups in Night Prelude's style (glassNotes, dust, keyboard rim and key glow),
+  orders 510–513, each built from one poster's three colours. The user sent only small
+  screenshots; the colours were read from the labels on them:
+
+  | Poster's look | Light | Middle | Dark |
+  |---|---|---|---|
+  | Sunset gradient: pale yellow, orange, pink, then a dark band | butter `#F7D37B` | raspberry `#CF386D` | eggplant `#3D1C4F` |
+  | Thin glowing horizon line on near-black blue | aqua `#8CEAEF` | ultramarine `#2E4AD1` | black `#090D16` |
+  | Dark green falling diagonally through pink to lime; strong contrast | lime `#CFF367` | fuchsia `#D72F92` | forest green `#04321E` |
+  | Dark sea with a glowing breaking wave | ice blue `#CBEAFB` | violet `#703DC6` | midnight `#16112B` |
+
+  - Dark colour → background and key bed; light and middle → notes, dust, rim. Use our own setup
+    names, not the posters' titles.
+  - Ideas, to be judged by eye: sunset = `drift` between butter and raspberry (the hue blend
+    passes through orange, as on the poster); horizon = `gradient` from ultramarine (low) to aqua
+    (high) with a strong rim as the horizon; lime/fuchsia = `hands`, because drifting between them
+    would pass through yellow and red, which aren't in the palette; sea = `velocity`, soft
+    violet to hard ice blue, so loud notes flash.
+  - Dust `colourLag` reads `driftColour`: keep it 0 unless the theme uses `drift`.
+  - Keep the calm principles of `docs/VISUAL-DIRECTION.md` (dark screen, small soft light, never
+    white-out). Make a further palette cheap to add: one short entry per palette.
+  - *Done when:* all four load with `--setup`, screenshots of each in `--demo` clearly show the
+    palette's three colours, 60 fps with VSync on and 0 steady-state allocations, names are
+    unique, tests pass. The user picks favourites by eye.
+
+---
+
 ## Requests to the coordinator
 
 Changes needed in `src/core` or another lane's folder go here (coordinator adds them on

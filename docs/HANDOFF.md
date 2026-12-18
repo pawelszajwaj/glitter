@@ -8,7 +8,43 @@ starts a fresh coordinator session that begins by reading this file.
 
 ---
 
-## Current state (updated 2026-12-15, second coordinator)
+## Start here (2026-12-18, written by the third coordinator for the fourth)
+
+**State:** `main` is clean and pushed; Release and Debug in `build/windows` were built from
+bc67b58 (only docs since). No worker is running. Phase 4 is merged: V-007..V-013 and
+V-017..V-019. The user likes the new look ("very, very pretty"); the older setups "not so pretty".
+
+**Next, asked for by the user on 2026-12-18, not started (no code written):**
+1. **V-020** setup groups: keep the new, pretty setups apart from the older ones for quick switching.
+2. **V-021** palette setups made from four posters the user sent.
+
+Both are specified in `BOARD.md` Phase 5 and can run in parallel (separate files). The user
+wants the coordinator to delegate them to agents. After those: V-014 (calm setups).
+
+**User decisions and wishes**
+- A real GUI for choosing setups comes at the very end, once there are many beautiful
+  setups. Until then a quick way to switch is enough; they liked F6 / Shift+F6, so keep it.
+- They asked whether Shift+F6 works. The code is there, but nobody has ever tested it in the
+  running app: V-020 checks it, and the user is owed an answer.
+- They ask for more palettes from pictures over time: make adding one cheap.
+
+**How this coordinator worked (the user is used to it)**
+- Workers: `start_session` with `use_worktree: true`, a fresh, self-contained brief and a file
+  ownership list. On reports: merge the branches into a new `integration-*` worktree, build,
+  run `GlitterTests`, run `--demo --listen-only` with `GLITTER_INSTANCE` set, look at
+  screenshots, update the docs, report, and **ask the user before merging to `main`**. Then
+  fast-forward `main`, push, rebuild Release (what the user runs) and Debug.
+- `src/render/sources.cmake` conflicts when two workers add lines: keep both sides.
+- Screenshots: `PrintWindow` with flag 2 on Glitter's own window, not `CopyFromScreen` (the
+  user may have a game in front).
+- Don't close a Glitter you didn't start: the user's own copy locks the main Debug exe.
+- The user's `%APPDATA%\Glitter\setups\preview-*.json` (Night Prelude, Candlelight, Long
+  Evening) were written by the coordinator for them; leave them unless they ask.
+
+**Not verified by anyone:** a real piano with the Phase 4 setups, dust with a real pedal,
+Linux, the editor's new rows by hand.
+
+## State up to Phase 4 (updated 2026-12-17, second and third coordinators)
 
 - **Phase 1 merged into `main`** (B, then C, then A, via branch `integration-phase1`):
   one conflict in `src/app/MainComponent.h` (kept both). Integration commit 35ef7f6 wires
