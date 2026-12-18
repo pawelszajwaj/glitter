@@ -8,9 +8,12 @@ starts a fresh coordinator session that begins by reading this file.
 
 ---
 
-## Start here (2026-12-18, fourth coordinator)
+## Start here (2026-12-18, written by the fourth coordinator for the fifth)
 
-**State:** V-020 (setup groups) and V-021 (poster palettes, plus **Blue Hour** from three colours
+**State:** everything the user asked for is done. `main` is clean and pushed, no worker is running,
+and Release and Debug in `build/windows` contain all of the code. The user is happy with the result.
+
+**What was done on 2026-12-18:** V-020 (setup groups) and V-021 (poster palettes, plus **Blue Hour** from three colours
 the user sent later) are merged into `main` (user's yes, 2026-12-18), via `integration-phase5`.
 Verified: no build warnings, all tests pass, `--demo` at 60 fps with 0 steady allocations in
 the Featured setups; F6 / Shift+F6 / Ctrl+F6 step and wrap as described in `docs/SETUPS.md`.
@@ -21,8 +24,19 @@ favourites on Ctrl+F6, the rest in submenus. To move a favourite, see `docs/SETU
 Known: one pick from the settings list once didn't register in testing (cause unknown). Rights to
 the book's selection are unclear: settle that before Glitter is given to others.
 
-**Next:** nothing is running. V-014 (calm setups) is open, but ask the user first: they may prefer
-more palettes from pictures. Possible clean-up: `PaletteSetups.cpp` and `WadaSetups.cpp` each hold a
+**Note speed is 140** in Night Prelude, the palettes and all Wada setups (user's choice, was 285).
+Use 140 for new setups of this family. The older Basic setups keep their own speeds.
+
+**Next:** nothing is agreed, so ask the user what they want. Start nothing on your own. Open ideas:
+- feedback from playing the new setups on the real piano and in fullscreen;
+- more palettes from pictures or hex values, or changes to the Wada favourites;
+- V-014 (calm setups), V-005 (special setups), V-015 (tone down Fire);
+- P-001 latency check, P-002 installer / portable zip, P-003 Linux;
+- the real GUI for choosing setups, which the user wants at the very end;
+- the user's parked idea about opening the app in fullscreen: ask about it;
+- old worktrees and branches in `.claude/worktrees` (about 30) can go once the user agrees. Check each for
+  unmerged work first; `claude/v-022-wada-study-e0a0d9` is scratch and was never meant to be merged.
+Possible clean-up: `PaletteSetups.cpp` and `WadaSetups.cpp` each hold a
 copy of Night Prelude's base look.
 
 **User decisions and wishes**
@@ -38,19 +52,24 @@ copy of Night Prelude's base look.
 modifiers from the real keyboard, so posted window messages can't carry them.
 
 **How this works (the user is used to it)**
+- The user is not a programmer reading diffs: short reports in plain language, with pictures, what
+  wasn't checked, and one clear question at the end.
+- Small changes (one palette, one number) the coordinator does itself; larger ones go to workers.
+- Ask before every merge to `main` and every push of code. Handoff docs are committed and pushed.
 - Workers: `start_session` with `use_worktree: true`, a fresh, self-contained brief and a file
   ownership list. On reports: ask the user, merge the branches into a new `integration-*`
   worktree, build, run `GlitterTests`, run `--demo --listen-only` with `GLITTER_INSTANCE` set, look
   at screenshots, update the docs, report, and **ask the user before merging to `main`**.
 - Screenshots: `PrintWindow` with flag 2 on Glitter's own window, not `CopyFromScreen` (the
   user may have a game in front). Switching setups live finds faults that `--setup` alone doesn't.
-- Back up `%APPDATA%\Glitter\Glitter.settings` before test runs and restore it after.
+- Back up `%APPDATA%\Glitter\Glitter.settings` before test runs that switch setups with keys or menus,
+  and restore it after (`--setup` saves nothing). "Night Prelude copy" in My setups is the user's own.
 - Don't close a Glitter you didn't start: the user's own copy locks the main exe.
 - The user's `%APPDATA%\Glitter\setups\preview-*.json` were written by an earlier coordinator
   for them; leave them unless they ask.
 - Shared notes of this group of sessions:
   `C:\Users\paftm\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\side-session-notes\local_66cab23a-2abe-4e97-97ff-52407aa9a9cd\`
-  (`v-020`, `v-021`, `v-022`).
+  (`v-020` to `v-023`, and `coordinator-tools`: scripts that photograph setups and drive F6).
 
 **Not verified by anyone:** a real piano with the Phase 4 and 5 setups, dust with a real pedal,
 Shift+F6 / Ctrl+F6 pressed by hand, Linux, the editor's new rows by hand.
