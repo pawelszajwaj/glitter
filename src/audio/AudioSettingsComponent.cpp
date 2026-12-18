@@ -22,12 +22,11 @@ AudioSettingsComponent::AudioSettingsComponent (AudioEngine& engineIn)
         engine.setListenOnly (listenOnlyButton.getToggleState());
     };
 
-    pluginBox.setTextWhenNothingSelected ("(none)");
     pluginBox.onChange = [this]
     {
         const auto name = instrumentNames[pluginBox.getSelectedId() - 1];
 
-        if (name.isNotEmpty() && name != engine.getLoadedPluginName())
+        if (name.isNotEmpty() && (name != engine.getLoadedPluginName() || engine.needsPluginReload()))
         {
             const auto error = engine.loadPlugin (name);
 
@@ -37,7 +36,13 @@ AudioSettingsComponent::AudioSettingsComponent (AudioEngine& engineIn)
     };
 
     rescanButton.onClick = [this] { engine.rescanPlugins(); };
-    editorButton.onClick = [this] { engine.showPluginEditor(); };
+    editorButton.onClick = [this]
+    {
+        if (engine.needsPluginReload())
+            engine.reloadPlugin();
+        else
+            engine.showPluginEditor();
+    };
 
     // Plugin folders (A-006)
     for (auto* c : std::initializer_list<juce::Component*> { &foldersHeading, &folderList, &addFolderButton,
@@ -180,6 +185,7 @@ void AudioSettingsComponent::refreshPlugins()
     pluginBox.clear (juce::dontSendNotification);
     instrumentNames.clear();
     int selectedId = 0;
+    juce::String textWhenNothingSelected ("(none)");
 
     for (const auto& i : instruments)
     {
@@ -194,9 +200,17 @@ void AudioSettingsComponent::refreshPlugins()
     if (selectedId == 0 && current.isNotEmpty())
     {
         instrumentNames.add (current);
-        selectedId = instrumentNames.size();
-        pluginBox.addItem (current + (engine.isScanning() ? "  (scanning...)" : "  (not found in the plugin folders)"), selectedId);
+        const auto text = current + (engine.isScanning() ? "  (scanning...)" : "  (not found in the plugin folders)");
+        pluginBox.addItem (text, instrumentNames.size());
+
+        // Missing: shown but not selected, so that choosing it again counts as a change and retries.
+        if (engine.isScanning())
+            selectedId = instrumentNames.size();
+        else
+            textWhenNothingSelected = text;
     }
+
+    pluginBox.setTextWhenNothingSelected (textWhenNothingSelected);
 
     pluginBox.setSelectedId (selectedId, juce::dontSendNotification);
 
@@ -294,9 +308,14 @@ void AudioSettingsComponent::refresh()
     refreshPlugins();
     refreshFolders();
 
-    editorButton.setEnabled (engine.getLoadedPluginName().isNotEmpty());
+    const auto problem = engine.isDeviceOpen() ? engine.getPluginProblem() : juce::String();
+    const bool reload = engine.isDeviceOpen() && engine.needsPluginReload();
+    editorButton.setButtonText (reload ? "Load it again" : "Open plugin window");
+    editorButton.setEnabled (engine.getLoadedPluginName().isNotEmpty() || reload);
+    statusLabel.setColour (juce::Label::textColourId, problem.isNotEmpty() ? juce::Colours::orange
+                                                                           : getLookAndFeel().findColour (juce::Label::textColourId));
 
-    statusLabel.setText (engine.getDeviceDescription()
+    statusLabel.setText (problem.isNotEmpty() ? problem : engine.getDeviceDescription()
                              + (engine.getLoadedPluginName().isNotEmpty() ? "\nPlugin: " + engine.getLoadedPluginName()
                                                                           : juce::String()),
                          juce::dontSendNotification);

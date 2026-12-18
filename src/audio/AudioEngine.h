@@ -5,7 +5,9 @@
 
 #include "audio/AudioOptions.h"
 #include "audio/AudioSettings.h"
+#include "audio/HelperHostedPlugin.h"
 #include "audio/PluginPlayer.h"
+#include "audio/PluginSearch.h"
 #include "audio/StreamCopyOutput.h"
 #include "core/NoteEventQueue.h"
 #include "core/NoteSink.h"
@@ -102,7 +104,7 @@ public:
         juce::String name, vendor, file;
     };
 
-    /** Every VST3 instrument in the plugin cache that lives in one of the plugin folders,
+    /** Every VST3 instrument (and SQ8L) in the plugin cache that lives in one of the plugin folders,
         sorted by name. Effects are not included. Message thread. */
     std::vector<InstrumentInfo> getAvailableInstruments() const;
 
@@ -113,10 +115,23 @@ public:
     juce::String getLoadedPluginName() const;
 
     /** Loads an instrument by name, replacing the current one, and saves it as the choice.
-        If it isn't in the cache, or a scan is running, it is loaded when the scan finishes.
+        If it isn't in the cache, or a scan is running, it is loaded when the scan finishes;
+        if that scan doesn't find it either, getPluginProblem() says so and the next scan
+        (Rescan, a folder added) or loadPlugin() call tries again.
         Returns an error / status message, empty if it loaded now. In listen-only mode only
         the choice is saved. */
     juce::String loadPlugin (const juce::String& name);
+
+    /** Why the chosen instrument doesn't play: it couldn't be loaded, or its helper process
+        (SQ8L, A-007) crashed or hangs. Empty if all is well. */
+    juce::String getPluginProblem() const;
+
+    /** True if reloadPlugin() is the way on: nothing could be loaded, or the helper failed.
+        (A failed switch to another instrument is a problem too, but the old one plays on.) */
+    bool needsPluginReload() const;
+
+    /** Loads the chosen instrument again. */
+    juce::String reloadPlugin();
 
     // --- Plugin folders (A-006) --------------------------------------------------------
     /** The folders searched for VST3 plugins: the saved list plus any --plugin-folder. */
@@ -142,10 +157,11 @@ public:
     /** One or two lines: scan progress, or the result of the last scan. Message thread. */
     juce::String getScanStatus() const;
 
-    /** Opens (or brings to front) the plugin's own editor window. */
+    /** Opens (or brings to front) the plugin's own editor window. If the instrument has a
+        problem (needsPluginReload()), it is loaded again first. */
     void showPluginEditor();
     void closePluginEditor();
-    bool isPluginEditorOpen() const noexcept    { return editorWindow != nullptr; }
+    bool isPluginEditorOpen() const             { return editorWindow != nullptr || helperWindowOpen; }
 
     /** Opens AudioSettingsComponent in a non-modal window (testing aid until C-002's
         settings window). */
@@ -180,9 +196,13 @@ private:
     LockedScanner* lockedScanner = nullptr;          // owned by knownPlugins
     std::unique_ptr<ScanThread> scanThread;
     bool rescanRequested = false;
-    juce::String pendingPluginName;                  // load once the scan has finished
+    PluginSearch pluginSearch;                       // what waits for the scan, what it did not find
     juce::String lastScanResult;
     std::unique_ptr<juce::AudioPluginInstance> plugin;
+    HelperHostedPlugin* helperPlugin = nullptr;      // plugin, if it runs in a helper process (A-007)
+    bool helperWindowOpen = false;
+    juce::String loggedHelperProblem;
+    juce::String pluginLoadError;
     std::unique_ptr<PluginEditorWindow> editorWindow;
     std::unique_ptr<juce::DialogWindow> settingsDialog;   // non-modal; hidden on close
 
@@ -195,6 +215,10 @@ private:
     bool openDevice();
     void closeDevice();
     void unloadPlugin();
+    juce::String loadPlugin (const juce::String& name, PluginSearch::Attempt attempt);
+    juce::String createAndSwapPlugin (const juce::PluginDescription& description);
+    void helperPluginChanged();
+    void pluginWindowClosed();
     void storePluginState();
     void storeDeviceState();
     void applyStreamCopy();

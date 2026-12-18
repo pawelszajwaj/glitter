@@ -1,6 +1,7 @@
 #include "audio/AudioOptions.h"
 #include "audio/AudioSettings.h"
 #include "audio/NoteMidi.h"
+#include "audio/PluginSearch.h"
 
 namespace glitter
 {
@@ -12,6 +13,41 @@ public:
     void runTest() override
     {
         using namespace glitter::audio;
+
+        beginTest ("A missing plugin is scanned for once; a new scan or choice tries again");
+        {
+            using Attempt = PluginSearch::Attempt;
+            PluginSearch search;
+
+            expect (search.shouldScanFor ("Gone", Attempt::chosen));
+            expect (! search.scanStarting());
+            expectEquals (search.getWaiting(), juce::String ("Gone"));
+
+            // The scan finishes without it: no second scan.
+            expectEquals (search.takeWaiting(), juce::String ("Gone"));
+            expect (! search.shouldScanFor ("Gone", Attempt::afterScan));
+            expectEquals (search.getMissing(), juce::String ("Gone"));
+            expect (search.takeWaiting().isEmpty());
+
+            // Rescan or a new folder: it waits for that scan, and is missing again after it.
+            expect (search.scanStarting());
+            expect (search.getMissing().isEmpty());
+            expectEquals (search.takeWaiting(), juce::String ("Gone"));
+            expect (! search.shouldScanFor ("Gone", Attempt::afterScan));
+
+            // Chosen again: one more scan.
+            expect (search.shouldScanFor ("Gone", Attempt::chosen));
+            expectEquals (search.getWaiting(), juce::String ("Gone"));
+
+            // Another plugin chosen while the scan runs replaces it.
+            search.waitForScan ("Other");
+            expectEquals (search.takeWaiting(), juce::String ("Other"));
+
+            // Once something has loaded, later scans load nothing.
+            search.reset();
+            expect (! search.scanStarting());
+            expect (search.takeWaiting().isEmpty());
+        }
 
         beginTest ("NoteOn / NoteOff / Sustain become the right MIDI");
         {
@@ -79,6 +115,25 @@ public:
             juce::TemporaryFile temp (".xml");
             expect (s.save (temp.getFile()));
             check (AudioSettings::load (temp.getFile()));
+        }
+
+        beginTest ("each plugin keeps its own state when switching back and forth");
+        {
+            const juce::MemoryBlock piano ("piano", 5), synth ("synth", 5), synth2 ("synth2", 6);
+            AudioSettings s;
+            s.storePluginState ("Addictive Keys", piano);
+            s.storePluginState ("SQ8L", synth);
+            s.storePluginState ("SQ8L", synth2);
+
+            const auto r = AudioSettings::fromXml (*s.toXml());
+            expectEquals (r.pluginStateName, juce::String ("SQ8L"));
+            expect (r.findPluginState ("sq8l") != nullptr && *r.findPluginState ("sq8l") == synth2);
+            expect (r.findPluginState ("Addictive Keys") != nullptr && *r.findPluginState ("Addictive Keys") == piano);
+            expect (r.findPluginState ("Something Else") == nullptr);
+
+            s.storePluginState ("Addictive Keys", piano);
+            expectEquals (static_cast<int> (s.otherPluginStates.size()), 1);
+            expect (*s.findPluginState ("SQ8L") == synth2);
         }
 
         beginTest ("missing or bad settings file gives defaults");

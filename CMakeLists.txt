@@ -77,6 +77,30 @@ target_link_libraries(Glitter
         juce::juce_recommended_lto_flags
         juce::juce_recommended_warning_flags)
 
+# ---- 32-bit helper for SQ8L (A-007, Windows only) -----------------------------
+# One build tree has one architecture, so the x86 helper is a project of its own, built along
+# with Glitter and put beside Glitter.exe. Without it Glitter works; only SQ8L can't load.
+if(WIN32 AND CMAKE_GENERATOR MATCHES "Visual Studio")
+    include(ExternalProject)
+
+    ExternalProject_Add(GlitterBridge32
+        SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/src/bridge"
+        PREFIX "${CMAKE_BINARY_DIR}/bridge32"
+        BINARY_DIR "${CMAKE_BINARY_DIR}/bridge32/build"
+        CMAKE_GENERATOR "${CMAKE_GENERATOR}"
+        CMAKE_GENERATOR_PLATFORM Win32
+        CMAKE_GENERATOR_INSTANCE "${CMAKE_GENERATOR_INSTANCE}"
+        BUILD_ALWAYS TRUE
+        BUILD_COMMAND "${CMAKE_COMMAND}" --build <BINARY_DIR> --config $<CONFIG>
+        INSTALL_COMMAND "${CMAKE_COMMAND}" -E make_directory "$<TARGET_FILE_DIR:Glitter>"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different
+            "<BINARY_DIR>/$<CONFIG>/GlitterBridge32.exe" "$<TARGET_FILE_DIR:Glitter>")
+
+    add_dependencies(Glitter GlitterBridge32)
+elseif(WIN32)
+    message(WARNING "The 32-bit helper for SQ8L is built with the Visual Studio generator only; skipping it")
+endif()
+
 # ---- Tests -------------------------------------------------------------------
 # GlitterTests runs every juce::UnitTest in tests/. Run it directly, or from the build
 # dir with `ctest -C Debug`.
