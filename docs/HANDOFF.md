@@ -16,18 +16,21 @@ Verified: no build warnings, all tests pass, `--demo` at 60 fps with 0 steady al
 the Featured setups; F6 / Shift+F6 / Ctrl+F6 step and wrap as described in `docs/SETUPS.md`.
 Also fixed: after a switch, `colourLag` dust no longer shows the previous setup's colours.
 
-**Next**
-1. **V-023**, the Sanzo Wada section (`BOARD.md` Phase 5: user decisions and our proposal): a worker
-   is on it. On its report: check, then ask the user before merging. The session that did the study, `v-022-wada-study`
-   (`local_b99fb7ed-f2f6-4d08-aed7-3c33ed737bd6`), has the context.
-2. V-014 (calm setups).
+**V-023 merged** (user's yes, 2026-12-18): all 348 Sanzo Wada combinations in four groups, the 14
+favourites on Ctrl+F6, the rest in submenus. To move a favourite, see `docs/SETUPS.md`.
+Known: one pick from the settings list once didn't register in testing (cause unknown). Rights to
+the book's selection are unclear: settle that before Glitter is given to others.
+
+**Next:** nothing is running. V-014 (calm setups) is open, but ask the user first: they may prefer
+more palettes from pictures. Possible clean-up: `PaletteSetups.cpp` and `WadaSetups.cpp` each hold a
+copy of Night Prelude's base look.
 
 **User decisions and wishes**
 - Every palette: **at most two different colours on the notes and keys** (2026-12-18).
 - A real GUI for choosing setups comes at the very end. Until then they like F6 / Shift+F6.
-- Not confirmed by the user: the group names, Ctrl+F6, where the Wada 2/3/4-colour groups go,
-  whether a two-colour blend (Far Horizon) fits their rule, whether to keep the 81 Wada
-  combinations with an unused colour.
+- Told to the user as defaults, no objection so far: the group names, Ctrl+F6, Wada 2/3/4-colour
+  groups in menus only, Far Horizon's two-colour blend, keeping the 81 Wada combinations with an
+  unused colour.
 - They send pictures or hex values for more palettes: one entry in `PaletteSetups.cpp` each.
 
 **Shift+F6:** worked before V-020 too. It was tested through a Debug-only script command

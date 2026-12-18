@@ -13,14 +13,26 @@ particle amount, bloom on/off and amount; VSync is *not* part of a setup).
 | `SetupLibrary` | `src/render/SetupLibrary.h` | built-ins + user files, names, cycling |
 | `Renderer::setSetup()` | `src/render/Renderer.h` | live switch, any thread |
 
-In the app, setups come in three groups (V-020): **Featured** (built-ins with order 500 and up),
-**Basic** (all other built-ins) and **My setups** (your JSON files). **F6** / **Shift+F6** show the
+In the app, setups come in groups (V-020): **Featured** (built-ins with order 500 and up),
+**Wada favourites** (V-023, below), **Basic** (all other built-ins) and **My setups** (your JSON files). **F6** / **Shift+F6** show the
 next / previous setup in the current group and wrap around inside it. **Ctrl+F6** goes to the next
 group that has setups, back to the setup last shown there in this run (else its first). The choice
 is saved, and a pop-up shows the group and position, e.g. `Featured: Night Prelude (1 of 5)`.
 **F5** reloads the setups folder. You can also pick a setup from the right-click menu → *Visual
 setup* or the settings window → *Visuals*, and `Glitter.exe --setup "<name>"` starts with a setup
 (for that run only).
+
+**Sanzo Wada's colour combinations (V-023):** 348 setups named `Wada 1` to `Wada 348`, by their
+number in the book, in four groups: **Wada favourites**, **Wada 2 colours**, **Wada 3 colours** and
+**Wada 4 colours**. Each is in exactly one group. Ctrl+F6 goes Featured → Wada favourites → Basic →
+My setups and skips the three large groups (`SetupLibrary::isInGroupCycle()`). Open those from the
+menu or a list; F6 / Shift+F6 then step inside the group.
+
+The colours are a table (`WadaColours.h`); `WadaSetups.cpp` gives each colour its job by rule. The
+notes and keys never get more than two colours. Further colours go to the light line and the
+background, and some stay unused. Favourites are the list at the top of `WadaSetups.cpp` (keep
+`tests/WadaSetupTests.cpp` in step). Data: MIT, see `THIRD-PARTY-NOTICES.md`, which must ship with
+any program that is given to others.
 
 Group names: `SetupLibrary::getGroupName()`; keys and their labels: `src/app/SetupShortcuts.h`;
 the Featured limit: `BuiltInSetups::firstFeaturedOrder`.

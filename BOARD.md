@@ -237,7 +237,7 @@ built-in order range **500s**. Old setups must look unchanged with default param
 | V-020 | Setup groups: new, pretty setups apart from the older ones; quick switching | done | v-020-groups | — |
 | V-021 | Palette setups from the user's four posters: Afterglow, Far Horizon, Foxglove, Night Swell; plus Blue Hour from colours the user sent | done | v-021-palettes | — |
 | V-022 | Sanzo Wada's colour combinations: study and prototype (scratch branch, never merge) | done | v-022-wada-study | — |
-| V-023 | Sanzo Wada section in Glitter: all combinations, the user's favourites first | in progress | v-023-wada | V-020, V-021 |
+| V-023 | Sanzo Wada section in Glitter: all combinations, the user's favourites first | done | v-023-wada | V-020, V-021 |
 
 **File ownership (they can run in parallel):** V-020 owns `SetupLibrary.*`, `BuiltInSetups.*`,
 `tests/SetupTests.cpp` and `src/app`. V-021 owns a new `src/render/PaletteSetups.cpp`, a new
@@ -288,7 +288,7 @@ built-in order range **500s**. Old setups must look unchanged with default param
     2, 3 and 4 colours. Favourites (14): 1, 2, 117, 128, 139, 147, 181, 183, 189, 193, 202, 218,
     309, 337. **At most two colours on the notes and keys**, because Glitter can't know which hand
     plays; further colours go to the background and the light line.
-  - **Coordinator's proposal (told to the user as the default, no objection so far):** "Wada favourites" is a fourth Ctrl+F6 group. The 2, 3
+  - **As built (the user approved the merge with this):** "Wada favourites" is a fourth Ctrl+F6 group. The 2, 3
     and 4-colour groups are in the menu and the lists only: Ctrl+F6 skips them, F6 steps inside one
     once a setup from it is picked. Keep the 81 combinations with an unused colour.
   - Build it as a compact colour table plus the mapping rules (`tools/model.js`), not as 348 JSON
