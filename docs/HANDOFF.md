@@ -8,41 +8,51 @@ starts a fresh coordinator session that begins by reading this file.
 
 ---
 
-## Start here (2026-12-18, written by the third coordinator for the fourth)
+## Start here (2026-12-18, fourth coordinator)
 
-**State:** `main` is clean and pushed; Release and Debug in `build/windows` were built from
-bc67b58 (only docs since). No worker is running. Phase 4 is merged: V-007..V-013 and
-V-017..V-019. The user likes the new look ("very, very pretty"); the older setups "not so pretty".
+**State:** V-020 (setup groups) and V-021 (poster palettes, plus **Blue Hour** from three colours
+the user sent later) are combined on `integration-phase5` (worktree `.claude/worktrees/phase5-int`)
+with these docs. If `main` doesn't contain that branch yet, the user hasn't approved the merge.
+Verified there: no build warnings, all tests pass, `--demo` at 60 fps with 0 steady allocations in
+the Featured setups; F6 / Shift+F6 / Ctrl+F6 step and wrap as described in `docs/SETUPS.md`.
+Also fixed there: after a switch, `colourLag` dust no longer shows the previous setup's colours.
 
-**Next, asked for by the user on 2026-12-18, not started (no code written):**
-1. **V-020** setup groups: keep the new, pretty setups apart from the older ones for quick switching.
-2. **V-021** palette setups made from four posters the user sent.
-
-Both are specified in `BOARD.md` Phase 5 and can run in parallel (separate files). The user
-wants the coordinator to delegate them to agents. After those: V-014 (calm setups).
+**Next**
+1. After the user's yes: merge to `main`, push, rebuild Release and Debug in `build/windows`.
+2. **V-023**, the Sanzo Wada section (`BOARD.md` Phase 5: user decisions and our proposal). Start
+   from merged `main`. The session that did the study, `v-022-wada-study`
+   (`local_b99fb7ed-f2f6-4d08-aed7-3c33ed737bd6`), has the context.
+3. V-014 (calm setups).
 
 **User decisions and wishes**
-- A real GUI for choosing setups comes at the very end, once there are many beautiful
-  setups. Until then a quick way to switch is enough; they liked F6 / Shift+F6, so keep it.
-- They asked whether Shift+F6 works. The code is there, but nobody has ever tested it in the
-  running app: V-020 checks it, and the user is owed an answer.
-- They ask for more palettes from pictures over time: make adding one cheap.
+- Every palette: **at most two different colours on the notes and keys** (2026-12-18).
+- A real GUI for choosing setups comes at the very end. Until then they like F6 / Shift+F6.
+- Not confirmed by the user: the group names, Ctrl+F6, where the Wada 2/3/4-colour groups go,
+  whether a two-colour blend (Far Horizon) fits their rule, whether to keep the 81 Wada
+  combinations with an unused colour.
+- They send pictures or hex values for more palettes: one entry in `PaletteSetups.cpp` each.
 
-**How this coordinator worked (the user is used to it)**
+**Shift+F6:** worked before V-020 too. It was tested through a Debug-only script command
+(`--editor-script`, `key shift + F6`) that skips only the physical reading of Shift; JUCE takes
+modifiers from the real keyboard, so posted window messages can't carry them.
+
+**How this works (the user is used to it)**
 - Workers: `start_session` with `use_worktree: true`, a fresh, self-contained brief and a file
-  ownership list. On reports: merge the branches into a new `integration-*` worktree, build,
-  run `GlitterTests`, run `--demo --listen-only` with `GLITTER_INSTANCE` set, look at
-  screenshots, update the docs, report, and **ask the user before merging to `main`**. Then
-  fast-forward `main`, push, rebuild Release (what the user runs) and Debug.
-- `src/render/sources.cmake` conflicts when two workers add lines: keep both sides.
+  ownership list. On reports: ask the user, merge the branches into a new `integration-*`
+  worktree, build, run `GlitterTests`, run `--demo --listen-only` with `GLITTER_INSTANCE` set, look
+  at screenshots, update the docs, report, and **ask the user before merging to `main`**.
 - Screenshots: `PrintWindow` with flag 2 on Glitter's own window, not `CopyFromScreen` (the
-  user may have a game in front).
-- Don't close a Glitter you didn't start: the user's own copy locks the main Debug exe.
-- The user's `%APPDATA%\Glitter\setups\preview-*.json` (Night Prelude, Candlelight, Long
-  Evening) were written by the coordinator for them; leave them unless they ask.
+  user may have a game in front). Switching setups live finds faults that `--setup` alone doesn't.
+- Back up `%APPDATA%\Glitter\Glitter.settings` before test runs and restore it after.
+- Don't close a Glitter you didn't start: the user's own copy locks the main exe.
+- The user's `%APPDATA%\Glitter\setups\preview-*.json` were written by an earlier coordinator
+  for them; leave them unless they ask.
+- Shared notes of this group of sessions:
+  `C:\Users\paftm\AppData\Local\Claude-Data\claude_pzs8sxrjxfjjc\side-session-notes\local_66cab23a-2abe-4e97-97ff-52407aa9a9cd\`
+  (`v-020`, `v-021`, `v-022`).
 
-**Not verified by anyone:** a real piano with the Phase 4 setups, dust with a real pedal,
-Linux, the editor's new rows by hand.
+**Not verified by anyone:** a real piano with the Phase 4 and 5 setups, dust with a real pedal,
+Shift+F6 / Ctrl+F6 pressed by hand, Linux, the editor's new rows by hand.
 
 ## State up to Phase 4 (updated 2026-12-17, second and third coordinators)
 

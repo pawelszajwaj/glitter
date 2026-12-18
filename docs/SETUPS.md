@@ -13,9 +13,17 @@ particle amount, bloom on/off and amount; VSync is *not* part of a setup).
 | `SetupLibrary` | `src/render/SetupLibrary.h` | built-ins + user files, names, cycling |
 | `Renderer::setSetup()` | `src/render/Renderer.h` | live switch, any thread |
 
-In the app: **F6** / **Shift+F6** next / previous setup (saved), **F5** reloads the setups
-folder, right-click menu → *Visual setup*, settings window → *Visuals*, and
-`Glitter.exe --setup "<name>"` starts with a setup (for that run only).
+In the app, setups come in three groups (V-020): **Featured** (built-ins with order 500 and up),
+**Basic** (all other built-ins) and **My setups** (your JSON files). **F6** / **Shift+F6** show the
+next / previous setup in the current group and wrap around inside it. **Ctrl+F6** goes to the next
+group that has setups, back to the setup last shown there in this run (else its first). The choice
+is saved, and a pop-up shows the group and position, e.g. `Featured: Night Prelude (1 of 5)`.
+**F5** reloads the setups folder. You can also pick a setup from the right-click menu → *Visual
+setup* or the settings window → *Visuals*, and `Glitter.exe --setup "<name>"` starts with a setup
+(for that run only).
+
+Group names: `SetupLibrary::getGroupName()`; keys and their labels: `src/app/SetupShortcuts.h`;
+the Featured limit: `BuiltInSetups::firstFeaturedOrder`.
 
 ## The setup editor (V-006)
 
@@ -211,5 +219,12 @@ const BuiltInSetupRegistration neonRegistration { 110, neon };
 ```
 
 `order` sorts the F6 cycle: 0–99 core (Midnight 0, Aurora 1), 100s colour, 200s elements,
-300s weather, 400s special. Names must be unique (a unit test checks the built-ins).
+300s weather, 400s special, 500s calm (500 Night Prelude) and palettes (510 and up). 500 and up
+land in the Featured group. Names must be unique (a unit test checks the built-ins).
 A quick way to design one: write it as a JSON file in the setups folder, tweak, press F5.
+
+**A palette from a picture (V-021)** is one short entry in `src/render/PaletteSetups.cpp`: name,
+description, light / middle / dark colour, colouring and a few overrides over a shared Night
+Prelude base. The steps are at the top of that file; add its line to `tests/PaletteSetupTests.cpp`
+too. **User rule:** at most two different colours on the notes and keys, never 3 or 4 keyboard
+sections; further colours go to the background and the light line.
