@@ -27,7 +27,8 @@ class EditorScript;           // V-006
 // (fullscreen, FPS overlay, settings button, hotkeys).
 //
 // Hotkeys: F11 fullscreen on/off, Esc leaves fullscreen, F3 FPS on/off, Ctrl+, settings,
-// F6 / Shift+F6 next / previous visual setup, F5 reload setups from disk (V-001),
+// F6 / Shift+F6 next / previous visual setup in the current group, Ctrl+F6 next group (V-020,
+// keys in SetupShortcuts.h), F5 reload setups from disk (V-001),
 // Ctrl+E edit the visual setup (V-006).
 // Right-click (or the gear) opens a menu with the same options. Every setting is saved in
 // AppSettings and restored at the next launch.
@@ -72,7 +73,8 @@ public:
     juce::String getSetupName() const                            { return renderer.getSetupName(); }   // V-001
     /** Shows the named setup (case-insensitive); `remember` saves it as the choice. V-001 */
     bool selectSetup (const juce::String& name, bool remember);
-    void cycleSetup (int steps);   // V-001: +1 next, -1 previous; saved
+    void cycleSetup (int steps);   // V-001: +1 next, -1 previous, inside the current group (V-020); saved
+    void cycleSetupGroup();        // V-020: the next group's setup last shown in this run, or its first; saved
     void reloadSetups();           // V-001: re-reads the setups folder, re-applies the current one
 
     // V-006: the setup editor.
@@ -103,6 +105,7 @@ private:
     void timerCallback() override;
     void updateOverlays();
     void showMenu();
+    juce::String getSetupToastText() const;   // V-020: "Featured: Night Prelude (1 of 5)"
     void applyFullscreen (bool shouldBeFullscreen);
     std::unique_ptr<juce::Component> createAudioSettings();
     std::unique_ptr<juce::Component> createVisualsSettings();

@@ -37,6 +37,9 @@ public:
 
     void setText (const juce::String& newText);
 
+    /** Text overlays: the width that shows the whole text. V-020 */
+    int getIdealWidth() const;
+
     std::function<void()> onClick;
 
     void paint (juce::Graphics&) override;

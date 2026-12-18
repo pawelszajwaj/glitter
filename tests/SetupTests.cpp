@@ -4,6 +4,8 @@
 #include "render/Setup.h"
 #include "render/SetupLibrary.h"
 
+#include <algorithm>
+
 namespace glitter::render
 {
 class SetupTests final : public juce::UnitTest
@@ -21,6 +23,7 @@ public:
         testBuiltIns();
         testFiles();
         testLibrary();
+        testGroups();
     }
 
 private:
@@ -346,6 +349,139 @@ private:
 
             folder.deleteRecursively();
         }
+    }
+
+    // V-020. The number of Featured setups isn't fixed here: others add to that group.
+    static juce::String nameAt (const SetupLibrary& library, int index)
+    {
+        return library.getSetups()[(size_t) index].name;
+    }
+
+    static void writeSetup (const juce::File& folder, const juce::String& setupName)
+    {
+        folder.getChildFile (setupName + ".json").replaceWithText ("{ \"name\": \"" + setupName + "\" }");
+    }
+
+    /** Steps once round the group both ways from its first setup. */
+    void checkStepping (const SetupLibrary& library, SetupGroup group)
+    {
+        const auto members = library.getGroupMembers (group);
+        const auto count = (int) members.size();
+        expect (count > 0);
+
+        for (int i = 0; i < count; ++i)
+        {
+            const auto setupName = nameAt (library, members[(size_t) i]);
+            expect (library.getRelativeInGroup (setupName, 1)->name == nameAt (library, members[(size_t) ((i + 1) % count)]));
+            expect (library.getRelativeInGroup (setupName, -1)->name == nameAt (library, members[(size_t) ((i + count - 1) % count)]));
+
+            const auto position = library.getGroupPosition (setupName);
+            expect (position.has_value() && position->group == group && position->index == i && position->count == count);
+        }
+    }
+
+    void testGroups()
+    {
+        juce::TemporaryFile tempDir;
+        const auto folder = tempDir.getFile();
+        folder.createDirectory();
+
+        beginTest ("groups: membership follows the order number or the user's file");
+        {
+            const auto all = BuiltInSetups::getAll();
+            const auto orders = BuiltInSetups::getOrders();
+            expect (all.size() == orders.size());
+            expect (std::is_sorted (orders.begin(), orders.end()));
+
+            writeSetup (folder, "Alpha");
+            writeSetup (folder, "Beta");
+            writeSetup (folder, "Night Prelude");   // a user file never counts as Featured
+
+            SetupLibrary library;
+            library.reload (folder);
+
+            for (size_t i = 0; i < all.size(); ++i)
+                expect (library.getGroupPosition (all[i].name)->group
+                            == (orders[i] >= BuiltInSetups::firstFeaturedOrder ? SetupGroup::featured : SetupGroup::basic));
+
+            expect (library.getGroupPosition ("midnight")->group == SetupGroup::basic);
+            expect (library.getGroupPosition ("Night Prelude")->group == SetupGroup::featured);
+            expect (library.getGroupPosition ("Night Prelude (2)")->group == SetupGroup::user);
+            expect (library.getGroupMembers (SetupGroup::user).size() == 3);
+            expect (! library.getGroupPosition ("nothing").has_value());
+
+            size_t total = 0;
+
+            for (const auto group : SetupLibrary::allGroups)
+            {
+                total += library.getGroupMembers (group).size();
+                expect (SetupLibrary::getGroupName (group).isNotEmpty());
+            }
+
+            expect (total == library.getSetups().size(), "every setup is in exactly one group");
+            expect (SetupLibrary::allGroups[0] == SetupGroup::featured, "Featured is shown first");
+
+            beginTest ("groups: stepping stays in the group and wraps both ways");
+            for (const auto group : SetupLibrary::allGroups)
+                checkStepping (library, group);
+
+            expect (library.getRelativeInGroup ("Beta", -5)->name == "Night Prelude (2)", "several steps at once");
+        }
+
+        beginTest ("groups: next group returns to the setup last shown there");
+        {
+            SetupLibrary library;
+            library.reload (folder);
+            const auto featured = nameAt (library, library.getGroupMembers (SetupGroup::featured).front());
+
+            // Nothing shown yet: each group's first.
+            expect (library.getFromNextGroup (featured)->name == "Midnight");
+            expect (library.getFromNextGroup ("Midnight")->name == "Alpha");
+            expect (library.getFromNextGroup ("Alpha")->name == featured, "wraps");
+
+            library.rememberShown ("AURORA");
+            library.rememberShown ("Beta");
+            library.rememberShown ("nothing");
+            expect (library.getFromNextGroup (featured)->name == "Aurora");
+            expect (library.getFromNextGroup ("Aurora")->name == "Beta");
+
+            library.reloadFolder();
+            expect (library.getFromNextGroup ("Aurora")->name == "Beta", "kept across a reload");
+
+            expect (folder.getChildFile ("Beta.json").deleteFile());
+            library.reloadFolder();
+            expect (library.getFromNextGroup ("Aurora")->name == "Alpha", "the remembered one is gone: the first");
+        }
+
+        beginTest ("groups: one setup steps to itself; an empty group is skipped; unknown names");
+        {
+            for (const auto& file : folder.findChildFiles (juce::File::findFiles, false))
+                file.deleteFile();
+
+            writeSetup (folder, "Only");
+            SetupLibrary library;
+            library.reload (folder);
+            checkStepping (library, SetupGroup::user);
+            expect (library.getRelativeInGroup ("Only", 1)->name == "Only");
+            expect (library.getRelativeInGroup ("Only", -1)->name == "Only");
+            library.rememberShown ("Only");
+
+            expect (folder.getChildFile ("Only.json").deleteFile());
+            library.reloadFolder();
+            const auto featured = nameAt (library, library.getGroupMembers (SetupGroup::featured).front());
+            expect (library.getGroupMembers (SetupGroup::user).empty());
+            expect (library.getFromNextGroup ("Midnight")->name == featured, "My setups is empty: skipped");
+
+            expect (library.getRelativeInGroup ("unknown", 1)->name == "Midnight", "as getRelative()");
+            expect (library.getRelativeInGroup ("unknown", -1)->name == library.getSetups().back().name);
+            expect (library.getFromNextGroup ("unknown")->name == featured);
+
+            const SetupLibrary empty;
+            expect (empty.getRelativeInGroup ("Midnight", 1) == nullptr);
+            expect (empty.getFromNextGroup ("Midnight") == nullptr);
+        }
+
+        folder.deleteRecursively();
     }
 };
 

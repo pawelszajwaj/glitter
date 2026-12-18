@@ -187,10 +187,10 @@ SetupEditorComponent::SetupEditorComponent (MainComponent& o)
     setupBox.setTitle ("Setup to edit");
     setupBox.onChange = [this]
     {
-        const auto i = setupBox.getSelectedItemIndex();
+        const auto name = setupBox.getChosenSetup();
 
-        if (juce::isPositiveAndBelow (i, listedNames.size()) && listedNames[i] != loadedName)
-            chooseSetup (listedNames[i]);
+        if (name.isNotEmpty() && name != loadedName)
+            chooseSetup (name);
     };
     addAndMakeVisible (setupBox);
 
@@ -304,15 +304,8 @@ void SetupEditorComponent::edited (bool structure)
 void SetupEditorComponent::timerCallback()
 {
     // Keep the setup list current (saves, deletes, F5).
-    const auto names = owner.getSetupLibrary().getNames();
-
-    if (names != listedNames)
-    {
-        listedNames = names;
-        setupBox.clear (juce::dontSendNotification);
-        setupBox.addItemList (names, 1);
+    if (setupBox.refresh (owner.getSetupLibrary()))
         updateButtons();
-    }
 
     if (applyPending)
     {
@@ -353,8 +346,7 @@ void SetupEditorComponent::updateButtons()
     status.setColour (juce::Label::textColourId, dirty ? juce::Colour (0xffffd27a) : dimTextColour);
     status.setText (text, juce::dontSendNotification);
 
-    if (listedNames.indexOf (loadedName) != setupBox.getSelectedItemIndex())
-        setupBox.setSelectedItemIndex (listedNames.indexOf (loadedName), juce::dontSendNotification);
+    setupBox.showSetup (loadedName);
 }
 
 render::SetupLayer& SetupEditorComponent::keyboardEntry()

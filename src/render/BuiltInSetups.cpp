@@ -101,6 +101,17 @@ std::vector<Setup> BuiltInSetups::getAll()
     return sorted;
 }
 
+std::vector<int> BuiltInSetups::getOrders()
+{
+    std::vector<int> orders;
+
+    for (const auto& e : getEntries())
+        orders.push_back (e.order);
+
+    std::sort (orders.begin(), orders.end());   // getAll() sorts by order first
+    return orders;
+}
+
 Setup BuiltInSetups::getDefault()
 {
     return midnight();

@@ -7,6 +7,12 @@ namespace
 const juce::Colour backgroundColour { 0xff0b0d12 }; // same as the renderer's clear colour
 const juce::Colour textColour { 0xffb8c4d8 };
 const juce::Colour hoverColour { 0xffffffff };
+constexpr int textMargin = 6;
+
+juce::Font getTextFont()
+{
+    return juce::Font (juce::FontOptions (14.0f));
+}
 } // namespace
 
 OverlayComponent::OverlayComponent (Kind k)
@@ -66,6 +72,11 @@ void OverlayComponent::setText (const juce::String& newText)
     }
 }
 
+int OverlayComponent::getIdealWidth() const
+{
+    return juce::GlyphArrangement::getStringWidthInt (getTextFont(), text) + 2 * textMargin + 2;
+}
+
 void OverlayComponent::paint (juce::Graphics& g)
 {
     g.fillAll (backgroundColour);
@@ -75,8 +86,8 @@ void OverlayComponent::paint (juce::Graphics& g)
     if (kind == Kind::text)
     {
         g.setColour (colour);
-        g.setFont (juce::FontOptions (14.0f));
-        g.drawText (text, getLocalBounds().reduced (6, 0), juce::Justification::centredLeft, false);
+        g.setFont (getTextFont());
+        g.drawText (text, getLocalBounds().reduced (textMargin, 0), juce::Justification::centredLeft, true);
     }
     else
     {

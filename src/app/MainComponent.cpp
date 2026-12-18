@@ -3,6 +3,7 @@
 #include "app/SettingsComponent.h"
 #include "app/SettingsWindow.h"
 #include "app/SetupPickerComponent.h" // V-001
+#include "app/SetupShortcuts.h"        // V-020
 #include "app/EditorScript.h"          // V-006
 #include "app/SetupEditorComponent.h"  // V-006
 #include "app/SetupEditorWindow.h"     // V-006
@@ -152,6 +153,8 @@ bool MainComponent::selectSetup (const juce::String& name, bool remember)
         return false;
 
     renderer.setSetup (*setup);
+    setupLibrary.rememberShown (setup->name);   // V-020
+    juce::Logger::writeToLog ("Setups: showing " + getSetupToastText());
 
     if (remember)
         settings.setSetupName (setup->name);
@@ -173,8 +176,26 @@ void MainComponent::setPedalDisplay (render::RenderSettings::PedalDisplay pedal,
 
 void MainComponent::cycleSetup (int steps)
 {
-    if (const auto* next = setupLibrary.getRelative (renderer.getSetupName(), steps))
+    if (const auto* next = setupLibrary.getRelativeInGroup (renderer.getSetupName(), steps))
         selectSetup (next->name, true);
+}
+
+void MainComponent::cycleSetupGroup()   // V-020
+{
+    if (const auto* next = setupLibrary.getFromNextGroup (renderer.getSetupName()))
+        selectSetup (next->name, true);
+}
+
+juce::String MainComponent::getSetupToastText() const   // V-020
+{
+    const auto name = renderer.getSetupName();
+    const auto position = setupLibrary.getGroupPosition (name);
+
+    if (! position.has_value())
+        return "Setup: " + name;
+
+    return render::SetupLibrary::getGroupName (position->group) + ": " + name + " ("
+           + juce::String (position->index + 1) + " of " + juce::String (position->count) + ")";
 }
 
 void MainComponent::reloadSetups()
@@ -342,15 +363,21 @@ bool MainComponent::keyPressed (const juce::KeyPress& key, juce::Component*)
     }
 
     // V-001: visual setups
-    if (key == juce::KeyPress (juce::KeyPress::F6Key))
+    if (SetupShortcuts::next().matches (key))
     {
         cycleSetup (1);
         return true;
     }
 
-    if (key == juce::KeyPress (juce::KeyPress::F6Key, juce::ModifierKeys::shiftModifier, 0))
+    if (SetupShortcuts::previous().matches (key))
     {
         cycleSetup (-1);
+        return true;
+    }
+
+    if (SetupShortcuts::nextGroup().matches (key))   // V-020
+    {
+        cycleSetupGroup();
         return true;
     }
 
@@ -414,12 +441,24 @@ void MainComponent::showMenu()
     juce::PopupMenu setups;
     const auto currentSetup = renderer.getSetupName();
 
-    for (const auto& s : setupLibrary.getSetups())
-        setups.addItem (s.name, true, s.name == currentSetup, [this, name = s.name] { selectSetup (name, true); });
+    for (const auto group : render::SetupLibrary::allGroups)   // V-020: under group headings
+    {
+        const auto members = setupLibrary.getGroupMembers (group);
+
+        if (! members.empty())
+            setups.addSectionHeader (render::SetupLibrary::getGroupName (group));
+
+        for (const auto i : members)
+        {
+            const auto& name = setupLibrary.getSetups()[(size_t) i].name;
+            setups.addItem (name, true, name == currentSetup, [this, name] { selectSetup (name, true); });
+        }
+    }
 
     setups.addSeparator();
-    setups.addItem ("Next\tF6", [this] { cycleSetup (1); });
-    setups.addItem ("Previous\tShift+F6", [this] { cycleSetup (-1); });
+    setups.addItem (juce::String ("Next in group\t") + SetupShortcuts::next().text, [this] { cycleSetup (1); });
+    setups.addItem (juce::String ("Previous in group\t") + SetupShortcuts::previous().text, [this] { cycleSetup (-1); });
+    setups.addItem (juce::String ("Next group\t") + SetupShortcuts::nextGroup().text, [this] { cycleSetupGroup(); });
     setups.addItem ("Reload from disk\tF5", [this] { reloadSetups(); });
     setups.addItem ("Open setups folder", []
     {
@@ -499,9 +538,9 @@ void MainComponent::updateOverlays()
     // V-001: the setup's name for a moment after a switch, centred at the top.
     if (juce::Time::getMillisecondCounterHiRes() * 0.001 < setupToastUntil)
     {
-        constexpr int toastWidth = 240;
         setupOverlay.embed (*this);
-        setupOverlay.setText ("Setup: " + renderer.getSetupName());
+        setupOverlay.setText (getSetupToastText());   // V-020
+        const auto toastWidth = juce::jmin (setupOverlay.getIdealWidth(), getWidth() - 2 * margin);
         setupOverlay.place (*this, { (getWidth() - toastWidth) / 2, margin, toastWidth, rowHeight });
         setupOverlay.setVisible (true);
     }

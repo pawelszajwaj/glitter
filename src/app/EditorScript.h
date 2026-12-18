@@ -13,6 +13,10 @@ class MainComponent;
       open | close           open / close the setup editor window
       wait <seconds>         pause
       quit                   quit Glitter
+      key <description>      Debug builds (V-020): press a key in the main window, e.g. key shift + F6
+      pick <title> = <row>   Debug builds (V-020): choose a row of the drop-down list with that
+                             title, e.g. pick Visual setup = 2, pick Setup to edit = 2
+      list <title>           Debug builds (V-020): open that drop-down list
       # ...                  comment
       anything else          SetupEditorComponent::runCommand(): select <name>, duplicate <name>,
                              save [name], rename <name>, delete, revert, add <type>, scroll <y>, wheel <id>,

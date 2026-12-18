@@ -4,10 +4,20 @@
 
 #include "Setup.h"
 
+#include <array>
+#include <optional>
 #include <vector>
 
 namespace glitter::render
 {
+/** The groups setups are listed and stepped through in (V-020). */
+enum class SetupGroup
+{
+    featured,   // built-ins with order BuiltInSetups::firstFeaturedOrder and up
+    basic,      // every other built-in
+    user        // the user's own files
+};
+
 /** Every setup the user can pick (V-001): the built-ins first (BuiltInSetups), then the
     user's own *.json files from getUserFolder(), sorted by file name.
 
@@ -48,6 +58,41 @@ public:
         From an unknown name, step 1 gives the first setup. nullptr if there are none. */
     const Setup* getRelative (const juce::String& name, int steps) const;
 
+    //============================================================================== V-020
+    // Groups. Setups keep their library order inside a group.
+
+    /** Every group, in the order they are shown and cycled. */
+    static constexpr std::array<SetupGroup, 3> allGroups { SetupGroup::featured, SetupGroup::basic, SetupGroup::user };
+
+    /** The group's name as the user sees it. */
+    static juce::String getGroupName (SetupGroup group);
+
+    /** The library indices of a group's setups; empty if it has none. */
+    std::vector<int> getGroupMembers (SetupGroup group) const;
+
+    struct GroupPosition
+    {
+        SetupGroup group;
+        int index;   // in the group, from 0
+        int count;   // setups in the group
+    };
+
+    /** Where the named setup sits in its group; nullopt for an unknown name. */
+    std::optional<GroupPosition> getGroupPosition (const juce::String& name) const;
+
+    /** Like getRelative(), but stays in the named setup's group. Unknown names step through
+        the whole library, as in getRelative(). */
+    const Setup* getRelativeInGroup (const juce::String& name, int steps) const;
+
+    /** Remembers the named setup as the one last shown in its group, for getFromNextGroup().
+        Kept across reloads, not saved. Unknown names are ignored. */
+    void rememberShown (const juce::String& name);
+
+    /** From the next group that has setups, after the named setup's: the setup last shown
+        there, or the group's first if there is none (any more). From an unknown name, the
+        first such group. nullptr if there are no setups. */
+    const Setup* getFromNextGroup (const juce::String& name) const;
+
     //============================================================================== V-006
     // The user's own setups. Built-ins are never changed or deleted. Each call writes to
     // the folder, then reloads the library (so pointers / indices from before are stale).
@@ -83,9 +128,11 @@ public:
 private:
     std::vector<Setup> setups;
     std::vector<juce::File> files;   // per setup; null File for built-ins
+    std::vector<SetupGroup> groups;  // per setup (V-020)
+    std::array<juce::String, allGroups.size()> lastShown;   // per SetupGroup value (V-020)
     juce::StringArray problems;
     juce::File folder;
 
-    void add (Setup setup, juce::File file = {});
+    void add (Setup setup, SetupGroup group, juce::File file = {});
 };
 } // namespace glitter::render
