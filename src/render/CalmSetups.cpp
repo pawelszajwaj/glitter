@@ -24,8 +24,8 @@ Setup fromJson (const char* json)
 
 Setup nightPrelude()
 {
-    // noteSpeed 285: a note crosses the screen in ~4 s at 2560x1440 and ~3 s at 1920x1080
-    // (the keys take ~20 % of a 16:9 window). Pill middle ~ 83 % of the rim and width ~ 0.87
+    // noteSpeed 140: the user's choice (2026-12-18), about half the reference video's pace (285).
+    // Keys take ~20 % of a 16:9 window. Pill middle ~ 83 % of the rim and width ~ 0.87
     // of a white key (velocity no longer changes it), as measured on the reference frames.
     // V-018: notes stay bright all the way up (noFade) and end at the finger release whatever
     // the app's pedal display (pedal "off": the video's pills stay short under the pedal);
@@ -34,7 +34,7 @@ Setup nightPrelude()
       "glitterSetup": 1,
       "name": "Night Prelude",
       "description": "Small glass notes in one slowly drifting colour on black, fine dust wisps, a thin light line along the keys.",
-      "noteSpeed": 285,
+      "noteSpeed": 140,
       "particleAmount": 1.6,
       "bloom": true, "bloomAmount": 0.65, "bloomRadius": 0.6, "bloomCompression": 1.0, "bloomReact": 0.3,
       "theme": { "base": "Midnight", "name": "Night Prelude", "colouring": "drift",

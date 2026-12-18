@@ -27,7 +27,7 @@ public:
             expect (s->description.isNotEmpty());
             expect (s->theme.colouring == Theme::NoteColouring::drift);
             expect (s->theme.backgroundTop == s->theme.backgroundBottom);
-            expectWithinAbsoluteError (s->noteSpeed, 285.0f, 0.001f);
+            expectWithinAbsoluteError (s->noteSpeed, 140.0f, 0.001f);
             expect (s->bloom);
             expectWithinAbsoluteError (s->bloomCompression, 1.0f, 0.001f);
 

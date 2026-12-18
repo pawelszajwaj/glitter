@@ -34,7 +34,7 @@ static_assert (firstQuad + (int) wada::quads.size() == WadaSetups::numCombinatio
 // Night Prelude's look (CalmSetups.cpp). The colours and the light line's colour are set per combination.
 constexpr auto sharedLook = R"({
   "glitterSetup": 1,
-  "noteSpeed": 285,
+  "noteSpeed": 140,
   "particleAmount": 1.6,
   "bloom": true, "bloomAmount": 0.65, "bloomRadius": 0.6, "bloomCompression": 1.0, "bloomReact": 0.3,
   "theme": { "base": "Midnight", "driftStops": 2, "driftSeconds": 45, "driftReact": 0.0, "keyBed": "#000000",

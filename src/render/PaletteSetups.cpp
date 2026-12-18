@@ -63,7 +63,7 @@ constexpr std::array palettes {
 // Night Prelude's look (CalmSetups.cpp); the colours and the rim colour come from the palette.
 constexpr auto sharedBase = R"({
   "glitterSetup": 1,
-  "noteSpeed": 285,
+  "noteSpeed": 140,
   "particleAmount": 1.6,
   "bloom": true, "bloomAmount": 0.65, "bloomRadius": 0.6, "bloomCompression": 1.0, "bloomReact": 0.3,
   "theme": { "base": "Midnight", "driftSeconds": 45, "driftReact": 0.2,
