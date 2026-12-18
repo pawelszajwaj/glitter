@@ -7,6 +7,7 @@ namespace
 constexpr auto rootTag = "GLITTERAUDIO";
 constexpr auto deviceTag = "DEVICE";
 constexpr auto pluginStateTag = "PLUGINSTATE";
+constexpr auto otherPluginStateTag = "OTHERPLUGINSTATE";
 constexpr auto streamCopyTag = "STREAMCOPY";
 constexpr auto pluginFoldersTag = "PLUGINFOLDERS";
 constexpr auto folderTag = "FOLDER";
@@ -90,6 +91,28 @@ juce::File AudioSettings::getDefaultFile()
     return getSettingsFolder().getChildFile ("audio.xml");
 }
 
+void AudioSettings::storePluginState (const juce::String& name, juce::MemoryBlock state)
+{
+    if (pluginState.getSize() > 0 && pluginStateName.isNotEmpty() && ! pluginStateName.equalsIgnoreCase (name))
+        otherPluginStates[pluginStateName] = std::move (pluginState);
+
+    std::erase_if (otherPluginStates, [&name] (const auto& other) { return other.first.equalsIgnoreCase (name); });
+    pluginStateName = name;
+    pluginState = std::move (state);
+}
+
+const juce::MemoryBlock* AudioSettings::findPluginState (const juce::String& name) const
+{
+    if (pluginStateName.equalsIgnoreCase (name) && pluginState.getSize() > 0)
+        return &pluginState;
+
+    for (const auto& [otherName, state] : otherPluginStates)
+        if (otherName.equalsIgnoreCase (name))
+            return &state;
+
+    return nullptr;
+}
+
 std::unique_ptr<juce::XmlElement> AudioSettings::toXml() const
 {
     auto xml = std::make_unique<juce::XmlElement> (rootTag);
@@ -119,6 +142,13 @@ std::unique_ptr<juce::XmlElement> AudioSettings::toXml() const
         auto* state = xml->createNewChildElement (pluginStateTag);
         state->setAttribute ("plugin", pluginStateName);
         state->addTextElement (pluginState.toBase64Encoding());
+    }
+
+    for (const auto& [name, block] : otherPluginStates)
+    {
+        auto* state = xml->createNewChildElement (otherPluginStateTag);
+        state->setAttribute ("plugin", name);
+        state->addTextElement (block.toBase64Encoding());
     }
 
     return xml;
@@ -164,6 +194,15 @@ AudioSettings AudioSettings::fromXml (const juce::XmlElement& xml)
             settings.pluginStateName = state->getStringAttribute ("plugin");
             settings.pluginState = std::move (block);
         }
+    }
+
+    for (auto* state : xml.getChildWithTagNameIterator (otherPluginStateTag))
+    {
+        juce::MemoryBlock block;
+        const auto name = state->getStringAttribute ("plugin");
+
+        if (name.isNotEmpty() && block.fromBase64Encoding (state->getAllSubText().trim()))
+            settings.otherPluginStates[name] = std::move (block);
     }
 
     return settings;

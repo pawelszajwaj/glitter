@@ -38,7 +38,7 @@ private:
     juce::Label statusLabel;
     juce::StringArray instrumentNames;          // item id - 1 -> plugin name
 
-    juce::Label foldersHeading { {}, "Plugin folders (VST3 only, subfolders included)" };
+    juce::Label foldersHeading { {}, "Plugin folders (VST3 and SQ8L.dll, subfolders included)" };
     juce::ListBox folderList { "Plugin folders" };
     juce::TextButton addFolderButton { "Add..." };
     juce::TextButton removeFolderButton { "Remove" };

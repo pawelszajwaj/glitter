@@ -2,6 +2,8 @@
 
 #include <juce_core/juce_core.h>
 
+#include <map>
+
 namespace glitter::audio
 {
 /** Everything the audio engine remembers between runs. Plain, copyable data: the settings
@@ -32,6 +34,14 @@ struct AudioSettings
     juce::String deviceStateXml;                // AudioDeviceManager::createStateXml(), may be empty
     juce::String pluginStateName;               // which plugin pluginState belongs to
     juce::MemoryBlock pluginState;              // getStateInformation() of that plugin
+    std::map<juce::String, juce::MemoryBlock> otherPluginStates;  // of plugins used before it (A-007)
+
+    /** Makes state the current one; the previous plugin's is kept in otherPluginStates, so
+        switching back to it restores its sound. */
+    void storePluginState (const juce::String& name, juce::MemoryBlock state);
+
+    /** The saved state of a plugin (any case), or nullptr. */
+    const juce::MemoryBlock* findPluginState (const juce::String& name) const;
 
     /** The standard VST3 folders of this platform (the same ones JUCE's VST3 format
         searches by default), whether or not they exist. */

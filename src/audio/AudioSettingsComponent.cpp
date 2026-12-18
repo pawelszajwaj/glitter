@@ -27,7 +27,7 @@ AudioSettingsComponent::AudioSettingsComponent (AudioEngine& engineIn)
     {
         const auto name = instrumentNames[pluginBox.getSelectedId() - 1];
 
-        if (name.isNotEmpty() && name != engine.getLoadedPluginName())
+        if (name.isNotEmpty() && (name != engine.getLoadedPluginName() || engine.needsPluginReload()))
         {
             const auto error = engine.loadPlugin (name);
 
@@ -37,7 +37,13 @@ AudioSettingsComponent::AudioSettingsComponent (AudioEngine& engineIn)
     };
 
     rescanButton.onClick = [this] { engine.rescanPlugins(); };
-    editorButton.onClick = [this] { engine.showPluginEditor(); };
+    editorButton.onClick = [this]
+    {
+        if (engine.needsPluginReload())
+            engine.reloadPlugin();
+        else
+            engine.showPluginEditor();
+    };
 
     // Plugin folders (A-006)
     for (auto* c : std::initializer_list<juce::Component*> { &foldersHeading, &folderList, &addFolderButton,
@@ -294,9 +300,14 @@ void AudioSettingsComponent::refresh()
     refreshPlugins();
     refreshFolders();
 
-    editorButton.setEnabled (engine.getLoadedPluginName().isNotEmpty());
+    const auto problem = engine.isDeviceOpen() ? engine.getPluginProblem() : juce::String();
+    const bool reload = engine.isDeviceOpen() && engine.needsPluginReload();
+    editorButton.setButtonText (reload ? "Load it again" : "Open plugin window");
+    editorButton.setEnabled (engine.getLoadedPluginName().isNotEmpty() || reload);
+    statusLabel.setColour (juce::Label::textColourId, problem.isNotEmpty() ? juce::Colours::orange
+                                                                           : getLookAndFeel().findColour (juce::Label::textColourId));
 
-    statusLabel.setText (engine.getDeviceDescription()
+    statusLabel.setText (problem.isNotEmpty() ? problem : engine.getDeviceDescription()
                              + (engine.getLoadedPluginName().isNotEmpty() ? "\nPlugin: " + engine.getLoadedPluginName()
                                                                           : juce::String()),
                          juce::dontSendNotification);

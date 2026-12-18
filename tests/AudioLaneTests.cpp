@@ -81,6 +81,25 @@ public:
             check (AudioSettings::load (temp.getFile()));
         }
 
+        beginTest ("each plugin keeps its own state when switching back and forth");
+        {
+            const juce::MemoryBlock piano ("piano", 5), synth ("synth", 5), synth2 ("synth2", 6);
+            AudioSettings s;
+            s.storePluginState ("Addictive Keys", piano);
+            s.storePluginState ("SQ8L", synth);
+            s.storePluginState ("SQ8L", synth2);
+
+            const auto r = AudioSettings::fromXml (*s.toXml());
+            expectEquals (r.pluginStateName, juce::String ("SQ8L"));
+            expect (r.findPluginState ("sq8l") != nullptr && *r.findPluginState ("sq8l") == synth2);
+            expect (r.findPluginState ("Addictive Keys") != nullptr && *r.findPluginState ("Addictive Keys") == piano);
+            expect (r.findPluginState ("Something Else") == nullptr);
+
+            s.storePluginState ("Addictive Keys", piano);
+            expectEquals (static_cast<int> (s.otherPluginStates.size()), 1);
+            expect (*s.findPluginState ("SQ8L") == synth2);
+        }
+
         beginTest ("missing or bad settings file gives defaults");
         {
             const auto missing = AudioSettings::load (juce::File::getSpecialLocation (juce::File::tempDirectory)

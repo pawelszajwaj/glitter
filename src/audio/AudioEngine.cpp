@@ -3,6 +3,10 @@
 #include "audio/AudioSettingsComponent.h"
 #include "audio/PluginEditorWindow.h"
 
+#if JUCE_WINDOWS
+ #include "audio/Sq8lFormat.h"
+#endif
+
 #include <algorithm>
 #include <functional>
 #include <utility>
@@ -141,6 +145,7 @@ public:
         }
 
         numFilesFound = files.size();
+        findSq8l();
 
         juce::PluginDirectoryScanner scanner (list, format, {}, true, getScanCrashFile(), false);
         scanner.setFilesOrIdentifiersToScan (files); // also blacklists whatever crashed last time
@@ -186,11 +191,36 @@ private:
         const juce::ScopedLock sl (statusLock);
         status = text;
     }
+
+    /** A-007: the one plugin that isn't a VST3. Looks for the file only; loads nothing. */
+    void findSq8l()
+    {
+       #if JUCE_WINDOWS
+        for (const auto& folder : folders)
+        {
+            if (threadShouldExit() || ! folder.isDirectory())
+                continue;
+
+            juce::FileSearchPath path;
+            path.add (folder);
+
+            for (const auto& file : Sq8lFormat().searchPathsForPlugins (path, true, false))
+            {
+                list.addType (Sq8lFormat::describe (juce::File (file)));
+                log ("scan: SQ8L found (plays through the 32-bit helper): " + file);
+            }
+        }
+       #endif
+    }
 };
 
 AudioEngine::AudioEngine()
 {
-    formatManager.addFormat (std::make_unique<juce::VST3PluginFormat>());
+    formatManager.addFormat (std::make_unique<juce::VST3PluginFormat>()); // first: getVst3Format()
+
+   #if JUCE_WINDOWS
+    formatManager.addFormat (std::make_unique<Sq8lFormat>());
+   #endif
 
     auto scanner = std::make_unique<LockedScanner> (moduleLock);
     lockedScanner = scanner.get();
@@ -721,6 +751,13 @@ void AudioEngine::scanForPlugin (const juce::String& name)
     if (format == nullptr || isScanning())
         return;
 
+   #if JUCE_WINDOWS
+    if (name.equalsIgnoreCase (Sq8lFormat::pluginName))
+        for (const auto& folder : getPluginFolderFiles())
+            if (const auto dll = folder.getChildFile (Sq8lFormat::fileName); Sq8lFormat::isSq8lFile (dll))
+                knownPlugins.addType (Sq8lFormat::describe (dll));
+   #endif
+
     // Quick path: a bundle named after the plugin, e.g. "Addictive Keys.vst3", directly in
     // one of the folders. Anything else is found by the background scan.
     for (const auto& folder : getPluginFolderFiles())
@@ -930,8 +967,11 @@ juce::String AudioEngine::loadPlugin (const juce::String& name)
     if (name.isEmpty())
         return "no plugin name";
 
-    if (plugin != nullptr && plugin->getName().equalsIgnoreCase (name))
+    if (plugin != nullptr && plugin->getName().equalsIgnoreCase (name) && ! needsPluginReload())
+    {
+        pluginLoadError.clear();
         return {};
+    }
 
     if (! deviceOpen)
     {
@@ -966,6 +1006,38 @@ juce::String AudioEngine::loadPlugin (const juce::String& name)
         return "\"" + name + "\" is not in the plugin cache yet; scanning the plugin folders";
     }
 
+    pluginLoadError = createAndSwapPlugin (*description);
+    sendChangeMessage();
+    return pluginLoadError;
+}
+
+juce::String AudioEngine::reloadPlugin()
+{
+    const auto error = loadPlugin (settings.pluginName);
+
+    if (error.isNotEmpty())
+        log ("plugin: " + error);
+
+    return error;
+}
+
+juce::String AudioEngine::getPluginProblem() const
+{
+    return helperPlugin != nullptr && helperPlugin->getProblem().isNotEmpty() ? helperPlugin->getProblem() : pluginLoadError;
+}
+
+bool AudioEngine::needsPluginReload() const
+{
+    return plugin == nullptr ? pluginLoadError.isNotEmpty()
+                             : helperPlugin != nullptr && helperPlugin->getProblem().isNotEmpty();
+}
+
+juce::String AudioEngine::createAndSwapPlugin (const juce::PluginDescription& description)
+{
+    // A crashed or hung helper goes first, so that two SQ8Ls never share its data folder.
+    if (plugin != nullptr && needsPluginReload())
+        unloadPlugin();
+
     auto* device = deviceManager.getCurrentAudioDevice();
     const auto sampleRate = device != nullptr ? device->getCurrentSampleRate() : 48000.0;
     const auto blockSize = device != nullptr ? device->getCurrentBufferSizeSamples() : 512;
@@ -976,36 +1048,61 @@ juce::String AudioEngine::loadPlugin (const juce::String& name)
 
     {
         const juce::ScopedLock sl (moduleLock);
-        instance = formatManager.createPluginInstance (*description, sampleRate, blockSize, error);
+        instance = formatManager.createPluginInstance (description, sampleRate, blockSize, error);
     }
 
     if (instance == nullptr)
-        return "could not load \"" + name + "\": " + error;
+    {
+        if (deviceOpen)
+            deviceManager.addAudioCallback (&player); // back, if the old plugin was unloaded above
+
+        return "could not load \"" + description.name + "\": " + error;
+    }
 
     // Restore the saved state (preset, sounds...) if it belongs to this plugin.
-    if (settings.pluginState.getSize() > 0 && settings.pluginStateName.equalsIgnoreCase (description->name))
+    if (const auto* state = settings.findPluginState (description.name))
     {
-        instance->setStateInformation (settings.pluginState.getData(), static_cast<int> (settings.pluginState.getSize()));
-        log ("plugin state restored (" + juce::String (static_cast<int> (settings.pluginState.getSize())) + " bytes)");
+        instance->setStateInformation (state->getData(), static_cast<int> (state->getSize()));
+        log ("plugin state restored (" + juce::String (static_cast<int> (state->getSize())) + " bytes)");
     }
 
     // Swap with the callback removed, so the audio thread never sees a half-swapped plugin.
     unloadPlugin();
     plugin = std::move (instance);
     player.setPlugin (plugin.get());
+    helperPlugin = dynamic_cast<HelperHostedPlugin*> (plugin.get());
+
+    loggedHelperProblem.clear();
+
+    if (helperPlugin != nullptr)
+        helperPlugin->onChange = [this] { helperPluginChanged(); };
 
     if (deviceOpen)
         deviceManager.addAudioCallback (&player);
 
-    settings.pluginName = description->name;
+    settings.pluginName = description.name;
     saveSettings();
 
-    log ("plugin loaded: " + description->name + " " + description->version + " (" + description->manufacturerName + "), "
+    log ("plugin loaded: " + description.name + " " + description.version + " (" + description.manufacturerName + "), "
          + juce::String (plugin->getTotalNumOutputChannels()) + " output channels, "
-         + juce::String (juce::Time::getMillisecondCounterHiRes() - startTime, 0) + " ms");
+         + juce::String (juce::Time::getMillisecondCounterHiRes() - startTime, 0) + " ms"
+         + (helperPlugin != nullptr ? ", in its helper process, added latency " + juce::String (plugin->getLatencySamples()) + " samples ("
+                                          + juce::String (1000.0 * plugin->getLatencySamples() / sampleRate, 2) + " ms)"
+                                    : juce::String()));
+    return {};
+}
+
+void AudioEngine::helperPluginChanged()
+{
+    const auto problem = helperPlugin->getProblem();
+
+    if (problem != std::exchange (loggedHelperProblem, problem))
+        log ("plugin: " + (problem.isNotEmpty() ? problem : juce::String ("the helper process answers again")));
+
+    if (helperWindowOpen && ! helperPlugin->isOwnWindowOpen())
+        pluginWindowClosed(); // by the user, or with the helper
 
     sendChangeMessage();
-    return {};
 }
 
 void AudioEngine::storePluginState()
@@ -1017,10 +1114,7 @@ void AudioEngine::storePluginState()
     plugin->getStateInformation (state);
 
     if (state.getSize() > 0)
-    {
-        settings.pluginStateName = plugin->getName();
-        settings.pluginState = std::move (state);
-    }
+        settings.storePluginState (plugin->getName(), std::move (state));
 }
 
 void AudioEngine::unloadPlugin()
@@ -1034,6 +1128,7 @@ void AudioEngine::unloadPlugin()
     {
         storePluginState();
         player.setPlugin (nullptr);
+        helperPlugin = nullptr;
 
         const juce::ScopedLock sl (moduleLock); // see moduleLock
         plugin = nullptr;
@@ -1046,9 +1141,25 @@ void AudioEngine::showPluginEditor()
 {
     JUCE_ASSERT_MESSAGE_THREAD
 
+    if (deviceOpen && needsPluginReload())
+        reloadPlugin();
+
     if (plugin == nullptr)
     {
         log ("no plugin loaded, no editor to show");
+        return;
+    }
+
+    if (helperPlugin != nullptr)
+    {
+        const bool wasOpen = std::exchange (helperWindowOpen, helperPlugin->showOwnWindow());
+
+        if (! helperWindowOpen)
+            log ("the plugin's helper could not show its window");
+        else if (! wasOpen)
+            log ("plugin editor opened (by the helper process)");
+
+        sendChangeMessage();
         return;
     }
 
@@ -1073,10 +1184,20 @@ void AudioEngine::showPluginEditor()
 
 void AudioEngine::closePluginEditor()
 {
-    if (editorWindow == nullptr)
+    if (! isPluginEditorOpen())
         return;
 
     editorWindow = nullptr;
+
+    if (helperPlugin != nullptr)
+        helperPlugin->closeOwnWindow();
+
+    pluginWindowClosed();
+}
+
+void AudioEngine::pluginWindowClosed()
+{
+    helperWindowOpen = false;
     storePluginState();
     saveSettings();
     log ("plugin editor closed, plugin state saved");
@@ -1128,6 +1249,10 @@ void AudioEngine::timerCallback()
              + (stale > 0 ? ", " + juce::String (stale) + " stale note-ons dropped" : juce::String())
              + (queue.getNumDropped() > 0 ? ", queue drops so far " + juce::String (static_cast<int> (queue.getNumDropped())) : juce::String()));
     }
+
+    if (helperPlugin != nullptr)
+        if (const auto statistics = helperPlugin->takeStatistics(); statistics.isNotEmpty())
+            log ("helper last 1 s: " + statistics);
 
     if (streamCopy != nullptr && streamCopy->isOpen())
     {
