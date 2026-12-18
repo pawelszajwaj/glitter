@@ -7,6 +7,7 @@
 #include "audio/AudioSettings.h"
 #include "audio/HelperHostedPlugin.h"
 #include "audio/PluginPlayer.h"
+#include "audio/PluginSearch.h"
 #include "audio/StreamCopyOutput.h"
 #include "core/NoteEventQueue.h"
 #include "core/NoteSink.h"
@@ -114,7 +115,9 @@ public:
     juce::String getLoadedPluginName() const;
 
     /** Loads an instrument by name, replacing the current one, and saves it as the choice.
-        If it isn't in the cache, or a scan is running, it is loaded when the scan finishes.
+        If it isn't in the cache, or a scan is running, it is loaded when the scan finishes;
+        if that scan doesn't find it either, getPluginProblem() says so and the next scan
+        (Rescan, a folder added) or loadPlugin() call tries again.
         Returns an error / status message, empty if it loaded now. In listen-only mode only
         the choice is saved. */
     juce::String loadPlugin (const juce::String& name);
@@ -193,7 +196,7 @@ private:
     LockedScanner* lockedScanner = nullptr;          // owned by knownPlugins
     std::unique_ptr<ScanThread> scanThread;
     bool rescanRequested = false;
-    juce::String pendingPluginName;                  // load once the scan has finished
+    PluginSearch pluginSearch;                       // what waits for the scan, what it did not find
     juce::String lastScanResult;
     std::unique_ptr<juce::AudioPluginInstance> plugin;
     HelperHostedPlugin* helperPlugin = nullptr;      // plugin, if it runs in a helper process (A-007)
@@ -212,6 +215,7 @@ private:
     bool openDevice();
     void closeDevice();
     void unloadPlugin();
+    juce::String loadPlugin (const juce::String& name, PluginSearch::Attempt attempt);
     juce::String createAndSwapPlugin (const juce::PluginDescription& description);
     void helperPluginChanged();
     void pluginWindowClosed();

@@ -22,7 +22,6 @@ AudioSettingsComponent::AudioSettingsComponent (AudioEngine& engineIn)
         engine.setListenOnly (listenOnlyButton.getToggleState());
     };
 
-    pluginBox.setTextWhenNothingSelected ("(none)");
     pluginBox.onChange = [this]
     {
         const auto name = instrumentNames[pluginBox.getSelectedId() - 1];
@@ -186,6 +185,7 @@ void AudioSettingsComponent::refreshPlugins()
     pluginBox.clear (juce::dontSendNotification);
     instrumentNames.clear();
     int selectedId = 0;
+    juce::String textWhenNothingSelected ("(none)");
 
     for (const auto& i : instruments)
     {
@@ -200,9 +200,17 @@ void AudioSettingsComponent::refreshPlugins()
     if (selectedId == 0 && current.isNotEmpty())
     {
         instrumentNames.add (current);
-        selectedId = instrumentNames.size();
-        pluginBox.addItem (current + (engine.isScanning() ? "  (scanning...)" : "  (not found in the plugin folders)"), selectedId);
+        const auto text = current + (engine.isScanning() ? "  (scanning...)" : "  (not found in the plugin folders)");
+        pluginBox.addItem (text, instrumentNames.size());
+
+        // Missing: shown but not selected, so that choosing it again counts as a change and retries.
+        if (engine.isScanning())
+            selectedId = instrumentNames.size();
+        else
+            textWhenNothingSelected = text;
     }
+
+    pluginBox.setTextWhenNothingSelected (textWhenNothingSelected);
 
     pluginBox.setSelectedId (selectedId, juce::dontSendNotification);
 

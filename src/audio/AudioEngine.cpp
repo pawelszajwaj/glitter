@@ -316,7 +316,6 @@ void AudioEngine::shutdown()
     {
         log ("stopping the plugin scan");
         scanThread = nullptr; // waits for the file being scanned
-        pendingPluginName.clear();
     }
 
     settingsDialog = nullptr;
@@ -349,6 +348,7 @@ void AudioEngine::startHostMode()
 void AudioEngine::stopHostMode()
 {
     active.store (false, std::memory_order_relaxed);
+    pluginSearch.reset(); // the saved choice is looked for again when host mode starts
     closeStreamCopy();
     storeDeviceState();
     unloadPlugin();
@@ -733,12 +733,19 @@ std::unique_ptr<juce::PluginDescription> AudioEngine::findPlugin (const juce::St
 {
     const auto types = knownPlugins.getTypes();
 
+    // The cache may still list a plugin whose file is gone (uninstalled since the last scan).
+    const auto matches = [this, &name] (const juce::PluginDescription& type)
+    {
+        return type.name.equalsIgnoreCase (name) && isInPluginFolders (type.fileOrIdentifier)
+            && juce::File (type.fileOrIdentifier).exists();
+    };
+
     for (const auto& type : types)
-        if (type.isInstrument && type.name.equalsIgnoreCase (name) && isInPluginFolders (type.fileOrIdentifier))
+        if (type.isInstrument && matches (type))
             return std::make_unique<juce::PluginDescription> (type);
 
     for (const auto& type : types)
-        if (type.name.equalsIgnoreCase (name) && isInPluginFolders (type.fileOrIdentifier))
+        if (matches (type))
             return std::make_unique<juce::PluginDescription> (type);
 
     return nullptr;
@@ -793,6 +800,9 @@ void AudioEngine::rescanPlugins()
 
     loadPluginCache();
     rescanRequested = false;
+
+    if (pluginSearch.scanStarting())
+        pluginLoadError.clear(); // "not found": this scan looks again
 
     const auto folders = getPluginFolderFiles();
     juce::StringArray names;
@@ -893,17 +903,12 @@ void AudioEngine::scanFinished()
         return;
     }
 
-    if (pendingPluginName.isNotEmpty())
+    if (const auto name = pluginSearch.takeWaiting(); name.isNotEmpty() && deviceOpen)
     {
-        const auto name = std::exchange (pendingPluginName, juce::String());
+        const auto error = loadPlugin (name, PluginSearch::Attempt::afterScan);
 
-        if (deviceOpen)
-        {
-            const auto error = loadPlugin (name);
-
-            if (error.isNotEmpty())
-                log ("plugin: " + error);
-        }
+        if (error.isNotEmpty())
+            log ("plugin: " + error);
     }
 
     sendChangeMessage();
@@ -913,7 +918,7 @@ juce::String AudioEngine::getScanStatus() const
 {
     if (scanThread != nullptr)
         return scanThread->getStatus()
-             + (pendingPluginName.isNotEmpty() ? "\n\"" + pendingPluginName + "\" loads when the scan is done" : juce::String());
+             + (pluginSearch.getWaiting().isNotEmpty() ? "\n\"" + pluginSearch.getWaiting() + "\" loads when the scan is done" : juce::String());
 
     return lastScanResult;
 }
@@ -962,6 +967,11 @@ juce::String AudioEngine::getLoadedPluginName() const
 
 juce::String AudioEngine::loadPlugin (const juce::String& name)
 {
+    return loadPlugin (name, PluginSearch::Attempt::chosen);
+}
+
+juce::String AudioEngine::loadPlugin (const juce::String& name, PluginSearch::Attempt attempt)
+{
     JUCE_ASSERT_MESSAGE_THREAD
 
     if (name.isEmpty())
@@ -969,6 +979,7 @@ juce::String AudioEngine::loadPlugin (const juce::String& name)
 
     if (plugin != nullptr && plugin->getName().equalsIgnoreCase (name) && ! needsPluginReload())
     {
+        pluginSearch.reset();
         pluginLoadError.clear();
         return {};
     }
@@ -986,7 +997,7 @@ juce::String AudioEngine::loadPlugin (const juce::String& name)
     if (isScanning())
     {
         // Loading a plugin while the scan opens modules isn't safe in JUCE: wait for it.
-        pendingPluginName = name;
+        pluginSearch.waitForScan (name);
         settings.pluginName = name;
         saveSettings();
         log ("plugin: \"" + name + "\" loads when the plugin scan has finished");
@@ -1001,11 +1012,20 @@ juce::String AudioEngine::loadPlugin (const juce::String& name)
 
     if (description == nullptr)
     {
-        pendingPluginName = name;
-        rescanPlugins();
-        return "\"" + name + "\" is not in the plugin cache yet; scanning the plugin folders";
+        if (pluginSearch.shouldScanFor (name, attempt))
+        {
+            pluginLoadError.clear();
+            rescanPlugins();
+            return "\"" + name + "\" is not in the plugin cache yet; scanning the plugin folders";
+        }
+
+        // Don't scan again by itself: nothing has changed since the scan that just finished.
+        pluginLoadError = "\"" + name + "\" was not found in the plugin folders. Add its folder below, or install it and press Rescan.";
+        sendChangeMessage();
+        return pluginLoadError;
     }
 
+    pluginSearch.reset();
     pluginLoadError = createAndSwapPlugin (*description);
     sendChangeMessage();
     return pluginLoadError;
