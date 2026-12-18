@@ -1,6 +1,7 @@
 #include "SetupPickerComponent.h"
 
 #include "app/MainComponent.h"
+#include "app/SetupShortcuts.h"
 
 namespace glitter
 {
@@ -12,10 +13,10 @@ SetupPickerComponent::SetupPickerComponent (MainComponent& o)
     setupBox.setTitle ("Visual setup");
     setupBox.onChange = [this]
     {
-        const auto i = setupBox.getSelectedItemIndex();
+        const auto name = setupBox.getChosenSetup();
 
-        if (juce::isPositiveAndBelow (i, listedNames.size()) && listedNames[i] != owner.getSetupName())
-            owner.selectSetup (listedNames[i], true);
+        if (name.isNotEmpty() && name != owner.getSetupName())
+            owner.selectSetup (name, true);
     };
     addAndMakeVisible (setupBox);
 
@@ -31,7 +32,8 @@ SetupPickerComponent::SetupPickerComponent (MainComponent& o)
     editButton.onClick = [this] { owner.openSetupEditor(); };   // V-006
     addAndMakeVisible (editButton);
 
-    note.setText ("Edit setup changes everything live and saves your own setups. F6 cycles setups, F5 reloads the folder.",
+    note.setText (juce::String ("Edit setup changes everything live and saves your own setups. ") + SetupShortcuts::next().text
+                      + " steps through the group, " + SetupShortcuts::nextGroup().text + " goes to the next group, F5 reloads the folder.",
                   juce::dontSendNotification);
     note.setFont (juce::FontOptions (13.0f));
     note.setColour (juce::Label::textColourId, juce::Colours::grey);
@@ -84,14 +86,8 @@ void SetupPickerComponent::timerCallback()
 
 void SetupPickerComponent::refresh()
 {
-    const auto names = owner.getSetupLibrary().getNames();
-
-    if (names != listedNames)
-    {
-        listedNames = names;
-        setupBox.clear (juce::dontSendNotification);
-        setupBox.addItemList (names, 1);
-    }
+    setupBox.refresh (owner.getSetupLibrary());
+    setupBox.showSetup (owner.getSetupName());
 
     using P = render::RenderSettings::PedalDisplay;
     const auto pedal = owner.getPedalDisplay();
@@ -99,10 +95,5 @@ void SetupPickerComponent::refresh()
 
     if (pedalBox.getSelectedId() != pedalId)
         pedalBox.setSelectedId (pedalId, juce::dontSendNotification);
-
-    const auto current = listedNames.indexOf (owner.getSetupName());
-
-    if (current != setupBox.getSelectedItemIndex())
-        setupBox.setSelectedItemIndex (current, juce::dontSendNotification);
 }
 } // namespace glitter

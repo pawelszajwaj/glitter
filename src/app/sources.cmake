@@ -9,6 +9,7 @@ set(GLITTER_APP_SOURCES
     src/app/ParamRow.cpp              # V-006
     src/app/SettingsComponent.cpp
     src/app/SettingsWindow.cpp
+    src/app/SetupComboBox.cpp         # V-020
     src/app/SetupEditorComponent.cpp  # V-006
     src/app/SetupEditorWindow.cpp     # V-006
     src/app/SetupPickerComponent.cpp)   # V-001

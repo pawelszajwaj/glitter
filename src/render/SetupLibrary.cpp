@@ -17,11 +17,16 @@ void SetupLibrary::reload (const juce::File& userFolder)
 {
     setups.clear();
     files.clear();
+    groups.clear();
     problems.clear();
     folder = userFolder;
 
-    for (auto& s : BuiltInSetups::getAll())
-        add (std::move (s));
+    auto builtIns = BuiltInSetups::getAll();
+    const auto orders = BuiltInSetups::getOrders();
+
+    for (size_t i = 0; i < builtIns.size(); ++i)
+        add (std::move (builtIns[i]), orders[i] >= BuiltInSetups::firstFeaturedOrder ? SetupGroup::featured
+                                                                                     : SetupGroup::basic);
 
     const auto numBuiltIn = setups.size();
 
@@ -30,7 +35,7 @@ void SetupLibrary::reload (const juce::File& userFolder)
     loadFolder (userFolder, user, problems, &userFiles);
 
     for (size_t i = 0; i < user.size(); ++i)
-        add (std::move (user[i]), userFiles[i]);
+        add (std::move (user[i]), SetupGroup::user, userFiles[i]);
 
     juce::Logger::writeToLog ("Setups: " + juce::String ((int) numBuiltIn) + " built-in, "
                               + juce::String ((int) (setups.size() - numBuiltIn)) + " from "
@@ -69,7 +74,7 @@ void SetupLibrary::loadFolder (const juce::File& dir, std::vector<Setup>& out, j
     }
 }
 
-void SetupLibrary::add (Setup setup, juce::File file)
+void SetupLibrary::add (Setup setup, SetupGroup group, juce::File file)
 {
     if (setup.name.isEmpty())
         setup.name = "Untitled";
@@ -81,6 +86,7 @@ void SetupLibrary::add (Setup setup, juce::File file)
 
     setups.push_back (std::move (setup));
     files.push_back (std::move (file));
+    groups.push_back (group);
 }
 
 juce::StringArray SetupLibrary::getNames() const
@@ -122,6 +128,86 @@ const Setup* SetupLibrary::getRelative (const juce::String& name, int steps) con
     const auto next = ((i + steps) % count + count) % count;
     return &setups[static_cast<size_t> (next)];
 }
+
+//============================================================================== V-020
+juce::String SetupLibrary::getGroupName (SetupGroup group)
+{
+    switch (group)
+    {
+        case SetupGroup::featured:  return "Featured";
+        case SetupGroup::basic:     return "Basic";
+        case SetupGroup::user:      return "My setups";
+    }
+
+    return {};
+}
+
+std::vector<int> SetupLibrary::getGroupMembers (SetupGroup group) const
+{
+    std::vector<int> members;
+
+    for (size_t i = 0; i < groups.size(); ++i)
+        if (groups[i] == group)
+            members.push_back ((int) i);
+
+    return members;
+}
+
+std::optional<SetupLibrary::GroupPosition> SetupLibrary::getGroupPosition (const juce::String& name) const
+{
+    const auto i = indexOf (name);
+
+    if (i < 0)
+        return std::nullopt;
+
+    const auto group = groups[static_cast<size_t> (i)];
+    const auto members = getGroupMembers (group);
+    const auto found = std::find (members.begin(), members.end(), i);
+    return GroupPosition { group, (int) std::distance (members.begin(), found), (int) members.size() };
+}
+
+const Setup* SetupLibrary::getRelativeInGroup (const juce::String& name, int steps) const
+{
+    const auto position = getGroupPosition (name);
+
+    if (! position.has_value())
+        return getRelative (name, steps);
+
+    const auto members = getGroupMembers (position->group);
+    const auto next = ((position->index + steps) % position->count + position->count) % position->count;
+    return &setups[static_cast<size_t> (members[static_cast<size_t> (next)])];
+}
+
+void SetupLibrary::rememberShown (const juce::String& name)
+{
+    if (const auto i = indexOf (name); i >= 0)
+        lastShown[static_cast<size_t> (groups[static_cast<size_t> (i)])] = setups[static_cast<size_t> (i)].name;
+}
+
+const Setup* SetupLibrary::getFromNextGroup (const juce::String& name) const
+{
+    const auto position = getGroupPosition (name);
+    size_t start = 0;
+
+    if (position.has_value())
+        start = (size_t) std::distance (allGroups.begin(), std::find (allGroups.begin(), allGroups.end(), position->group)) + 1;
+
+    for (size_t step = 0; step < allGroups.size(); ++step)
+    {
+        const auto group = allGroups[(start + step) % allGroups.size()];
+        const auto members = getGroupMembers (group);
+
+        if (members.empty())
+            continue;
+
+        const auto remembered = indexOf (lastShown[static_cast<size_t> (group)]);
+        const bool stillThere = std::find (members.begin(), members.end(), remembered) != members.end();
+        return &setups[static_cast<size_t> (stillThere ? remembered : members.front())];
+    }
+
+    return nullptr;
+}
+
 //============================================================================== V-006
 bool SetupLibrary::isBuiltIn (const juce::String& name) const
 {

@@ -3,6 +3,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include "app/ParamRow.h"
+#include "app/SetupComboBox.h"
 #include "render/Setup.h"
 
 #include <functional>
@@ -85,8 +86,7 @@ private:
     bool scripting = false;         // runCommand(): no dialogs
 
     juce::Label setupLabel { {}, "Setup" };
-    juce::ComboBox setupBox;
-    juce::StringArray listedNames;
+    SetupComboBox setupBox;
     juce::TextButton duplicateButton { "Duplicate" }, saveButton { "Save" }, renameButton { "Rename" },
                      deleteButton { "Delete" }, revertButton { "Revert" };
     juce::Label status;

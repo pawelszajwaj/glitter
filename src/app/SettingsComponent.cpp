@@ -1,6 +1,7 @@
 #include "SettingsComponent.h"
 
 #include "app/MainComponent.h"
+#include "app/SetupShortcuts.h"
 #include "midi/MidiInputSource.h"
 #include "midi/MidiThru.h"
 
@@ -98,7 +99,9 @@ SettingsComponent::SettingsComponent (MainComponent& o,
 
     styleNote (shortcuts);
     shortcuts.setText ("Shortcuts: F11 fullscreen; Esc leaves fullscreen; F3 FPS; Ctrl+Comma settings; "
-                       "F6 / Shift+F6 next / previous setup, F5 reload setups. "   // V-001
+                       + juce::String (SetupShortcuts::next().text) + " / " + SetupShortcuts::previous().text   // V-020
+                       + " next / previous setup in the group; " + SetupShortcuts::nextGroup().text
+                       + " next group; F5 reload setups. "
                        "Right-click the view for a menu.", juce::dontSendNotification);
     addAndMakeVisible (shortcuts);
 
@@ -336,7 +339,7 @@ int SettingsComponent::layout (int width, bool apply)
     full (fpsToggle, rowHeight);
     endSection (displaySection);
 
-    full (shortcuts, 36);
+    full (shortcuts, 50);
     full (fileLocation, 36);
 
     return y + margin - rowGap;
