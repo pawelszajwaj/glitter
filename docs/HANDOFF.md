@@ -11,18 +11,16 @@ starts a fresh coordinator session that begins by reading this file.
 ## Start here (2026-12-18, fourth coordinator)
 
 **State:** V-020 (setup groups) and V-021 (poster palettes, plus **Blue Hour** from three colours
-the user sent later) are combined on `integration-phase5` (worktree `.claude/worktrees/phase5-int`)
-with these docs. If `main` doesn't contain that branch yet, the user hasn't approved the merge.
-Verified there: no build warnings, all tests pass, `--demo` at 60 fps with 0 steady allocations in
+the user sent later) are merged into `main` (user's yes, 2026-12-18), via `integration-phase5`.
+Verified: no build warnings, all tests pass, `--demo` at 60 fps with 0 steady allocations in
 the Featured setups; F6 / Shift+F6 / Ctrl+F6 step and wrap as described in `docs/SETUPS.md`.
-Also fixed there: after a switch, `colourLag` dust no longer shows the previous setup's colours.
+Also fixed: after a switch, `colourLag` dust no longer shows the previous setup's colours.
 
 **Next**
-1. After the user's yes: merge to `main`, push, rebuild Release and Debug in `build/windows`.
-2. **V-023**, the Sanzo Wada section (`BOARD.md` Phase 5: user decisions and our proposal). Start
-   from merged `main`. The session that did the study, `v-022-wada-study`
+1. **V-023**, the Sanzo Wada section (`BOARD.md` Phase 5: user decisions and our proposal): a worker
+   is on it. On its report: check, then ask the user before merging. The session that did the study, `v-022-wada-study`
    (`local_b99fb7ed-f2f6-4d08-aed7-3c33ed737bd6`), has the context.
-3. V-014 (calm setups).
+2. V-014 (calm setups).
 
 **User decisions and wishes**
 - Every palette: **at most two different colours on the notes and keys** (2026-12-18).
