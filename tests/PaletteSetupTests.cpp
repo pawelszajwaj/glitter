@@ -24,6 +24,7 @@ public:
             { "Far Horizon", "8CEAEF", "2E4AD1", "090D16", Colouring::gradient },
             { "Foxglove",    "CFF367", "D72F92", "04321E", Colouring::hands },
             { "Night Swell", "CBEAFB", "703DC6", "16112B", Colouring::velocity },
+            { "Blue Hour",   "ED76AA", "58B2B3", "0C0D1A", Colouring::hands },
         };
 
         const auto all = BuiltInSetups::getAll();

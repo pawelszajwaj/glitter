@@ -55,6 +55,9 @@ constexpr std::array palettes {
     Palette { 513, "Night Swell", "Soft notes glow violet, loud ones break into ice blue, on a midnight sea.",
               "#CBEAFB", "#703DC6", "#16112B", "velocity",
               R"({ "theme": { "palette": ["#703DC6", "#703DC6", "#907ADA", "#CBEAFB"] } })" },
+
+    Palette { 514, "Blue Hour", "Turquoise left hand, sunset pink right hand, after dark on midnight blue.",
+              "#ED76AA", "#58B2B3", "#0C0D1A", "hands", "{}" },
 };
 
 // Night Prelude's look (CalmSetups.cpp); the colours and the rim colour come from the palette.
