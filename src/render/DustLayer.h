@@ -59,6 +59,8 @@ private:
     std::unique_ptr<DustField> field = std::make_unique<DustField>();   // ~230 KB: on the heap, once
     std::unique_ptr<DustHaze> hazeGrid = std::make_unique<DustHaze>();
     std::unique_ptr<ColourHistory> colourHistory = std::make_unique<ColourHistory>();
+    std::array<Rgba, 4> historyPalette {};   // the theme colours colourHistory was recorded with
+    Theme::NoteColouring historyColouring = Theme::NoteColouring::gradient;
     // Every grain, two tail pieces per trailing grain, and the haze cells.
     SpriteBatch sprites { DustField::capacity * 3 + DustHaze::columns * DustHaze::rows };
     juce::Random random;

@@ -82,6 +82,16 @@ void DustLayer::render (const FrameContext& frame)
     const float targetRate = frame.keyboard.isPedalDown() ? 1.0f / pedalLifeScale : 1.0f;
     ageRate += (targetRate - ageRate) * (1.0f - std::exp (-dt * 3.0f));
 
+    // Another palette (a setup switch, an edit): colourLag must not bring back the old one's colours.
+    const auto& theme = frame.settings.theme;
+
+    if (theme.palette != historyPalette || theme.colouring != historyColouring)
+    {
+        colourHistory->clear();
+        historyPalette = theme.palette;
+        historyColouring = theme.colouring;
+    }
+
     colourHistory->push (frame.time, frame.driftColour);
     emit (frame);
 
