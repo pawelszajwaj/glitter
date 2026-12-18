@@ -52,6 +52,7 @@ set(GLITTER_RENDER_SOURCES
     src/render/SpriteBatch.cpp
     src/render/StrikeColours.cpp        # V-010
     src/render/Theme.cpp
+    src/render/WadaSetups.cpp           # V-023
     src/render/WeatherActivity.cpp
     src/render/WeatherInput.cpp
     src/render/WeatherSetups.cpp)
@@ -84,6 +85,7 @@ set(GLITTER_RENDER_TEST_SOURCES
     src/render/StrikeColours.cpp        # V-010
     src/render/Theme.cpp
     tests/ElementTests.cpp
+    src/render/WadaSetups.cpp           # V-023
     src/render/WeatherActivity.cpp
     src/render/WeatherSetups.cpp
     tests/NoteTrailTrackerTests.cpp
@@ -100,4 +102,5 @@ set(GLITTER_RENDER_TEST_SOURCES
     tests/SetupEditingTests.cpp   # V-006
     tests/SetupTests.cpp
     tests/ThemeTests.cpp
+    tests/WadaSetupTests.cpp      # V-023
     tests/WeatherTests.cpp)

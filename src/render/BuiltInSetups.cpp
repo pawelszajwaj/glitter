@@ -18,6 +18,12 @@ std::vector<Entry>& getEntries()
     return entries;
 }
 
+std::vector<BuiltInSetups::FamilyFactory>& getFamilies()
+{
+    static std::vector<BuiltInSetups::FamilyFactory> families;   // as above
+    return families;
+}
+
 //==============================================================================
 // Core setups. Other families live in their own files (see BuiltInSetups.h).
 
@@ -71,45 +77,43 @@ void BuiltInSetups::add (int order, Factory factory)
         getEntries().push_back ({ order, factory });
 }
 
+void BuiltInSetups::addFamily (FamilyFactory factory)
+{
+    jassert (factory != nullptr);
+
+    if (factory != nullptr)
+        getFamilies().push_back (factory);
+}
+
+std::vector<BuiltInSetup> BuiltInSetups::getAllWithGroups()
+{
+    std::vector<BuiltInSetup> setups;
+
+    for (const auto& e : getEntries())
+        setups.push_back ({ e.order, e.order >= firstFeaturedOrder ? SetupGroup::featured : SetupGroup::basic, e.factory() });
+
+    for (const auto family : getFamilies())
+        family (setups);
+
+    std::stable_sort (setups.begin(), setups.end(), [] (const BuiltInSetup& a, const BuiltInSetup& b)
+    {
+        if (a.order != b.order)
+            return a.order < b.order;
+
+        return a.setup.name.compareNatural (b.setup.name) < 0;
+    });
+
+    return setups;
+}
+
 std::vector<Setup> BuiltInSetups::getAll()
 {
     std::vector<Setup> setups;
 
-    for (const auto& e : getEntries())
-        setups.push_back (e.factory());
+    for (auto& s : getAllWithGroups())
+        setups.push_back (std::move (s.setup));
 
-    std::vector<size_t> index (setups.size());
-
-    for (size_t i = 0; i < index.size(); ++i)
-        index[i] = i;
-
-    const auto& entries = getEntries();
-    std::stable_sort (index.begin(), index.end(), [&] (size_t a, size_t b)
-    {
-        if (entries[a].order != entries[b].order)
-            return entries[a].order < entries[b].order;
-
-        return setups[a].name.compareNatural (setups[b].name) < 0;
-    });
-
-    std::vector<Setup> sorted;
-    sorted.reserve (setups.size());
-
-    for (auto i : index)
-        sorted.push_back (std::move (setups[i]));
-
-    return sorted;
-}
-
-std::vector<int> BuiltInSetups::getOrders()
-{
-    std::vector<int> orders;
-
-    for (const auto& e : getEntries())
-        orders.push_back (e.order);
-
-    std::sort (orders.begin(), orders.end());   // getAll() sorts by order first
-    return orders;
+    return setups;
 }
 
 Setup BuiltInSetups::getDefault()

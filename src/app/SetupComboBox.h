@@ -6,7 +6,7 @@
 
 namespace glitter
 {
-/** V-020: a list of every setup under its group's heading (Featured first). Items are found by
+/** V-020: a list of every setup under its group's heading (SetupMenu). Items are found by
     name, never by position, as the order shown differs from the library's. */
 class SetupComboBox final : public juce::ComboBox
 {
@@ -21,6 +21,8 @@ public:
 
     /** The chosen setup's name; empty if none. */
     juce::String getChosenSetup() const;
+
+    void showPopup() override;   // V-023
 
 private:
     juce::StringArray listedNames;   // in library order; item id = index + 1

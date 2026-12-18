@@ -1,7 +1,5 @@
 #include "SetupLibrary.h"
 
-#include "BuiltInSetups.h"
-
 #include <algorithm>
 
 namespace glitter::render
@@ -15,18 +13,15 @@ juce::File SetupLibrary::getUserFolder()
 
 void SetupLibrary::reload (const juce::File& userFolder)
 {
+    const auto started = juce::Time::getMillisecondCounterHiRes();
     setups.clear();
     files.clear();
     groups.clear();
     problems.clear();
     folder = userFolder;
 
-    auto builtIns = BuiltInSetups::getAll();
-    const auto orders = BuiltInSetups::getOrders();
-
-    for (size_t i = 0; i < builtIns.size(); ++i)
-        add (std::move (builtIns[i]), orders[i] >= BuiltInSetups::firstFeaturedOrder ? SetupGroup::featured
-                                                                                     : SetupGroup::basic);
+    for (auto& builtIn : BuiltInSetups::getAllWithGroups())
+        add (std::move (builtIn.setup), builtIn.group);
 
     const auto numBuiltIn = setups.size();
 
@@ -39,7 +34,8 @@ void SetupLibrary::reload (const juce::File& userFolder)
 
     juce::Logger::writeToLog ("Setups: " + juce::String ((int) numBuiltIn) + " built-in, "
                               + juce::String ((int) (setups.size() - numBuiltIn)) + " from "
-                              + userFolder.getFullPathName());
+                              + userFolder.getFullPathName() + " ("
+                              + juce::String (juce::Time::getMillisecondCounterHiRes() - started, 1) + " ms)");
 
     for (const auto& p : problems)
         juce::Logger::writeToLog ("Setups: skipped " + p);
@@ -101,8 +97,10 @@ juce::StringArray SetupLibrary::getNames() const
 
 int SetupLibrary::indexOf (const juce::String& name) const
 {
+    const auto wanted = name.trim();
+
     for (size_t i = 0; i < setups.size(); ++i)
-        if (setups[i].name.equalsIgnoreCase (name.trim()))
+        if (setups[i].name.equalsIgnoreCase (wanted))
             return (int) i;
 
     return -1;
@@ -134,12 +132,21 @@ juce::String SetupLibrary::getGroupName (SetupGroup group)
 {
     switch (group)
     {
-        case SetupGroup::featured:  return "Featured";
-        case SetupGroup::basic:     return "Basic";
-        case SetupGroup::user:      return "My setups";
+        case SetupGroup::featured:        return "Featured";
+        case SetupGroup::basic:           return "Basic";
+        case SetupGroup::user:            return "My setups";
+        case SetupGroup::wadaFavourites:  return "Wada favourites";
+        case SetupGroup::wadaTwo:         return "Wada 2 colours";
+        case SetupGroup::wadaThree:       return "Wada 3 colours";
+        case SetupGroup::wadaFour:        return "Wada 4 colours";
     }
 
     return {};
+}
+
+bool SetupLibrary::isInGroupCycle (SetupGroup group)
+{
+    return group != SetupGroup::wadaTwo && group != SetupGroup::wadaThree && group != SetupGroup::wadaFour;
 }
 
 std::vector<int> SetupLibrary::getGroupMembers (SetupGroup group) const
@@ -195,6 +202,10 @@ const Setup* SetupLibrary::getFromNextGroup (const juce::String& name) const
     for (size_t step = 0; step < allGroups.size(); ++step)
     {
         const auto group = allGroups[(start + step) % allGroups.size()];
+
+        if (! isInGroupCycle (group))
+            continue;
+
         const auto members = getGroupMembers (group);
 
         if (members.empty())

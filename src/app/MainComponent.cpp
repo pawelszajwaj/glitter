@@ -2,6 +2,7 @@
 
 #include "app/SettingsComponent.h"
 #include "app/SettingsWindow.h"
+#include "app/SetupMenu.h"             // V-023
 #include "app/SetupPickerComponent.h" // V-001
 #include "app/SetupShortcuts.h"        // V-020
 #include "app/EditorScript.h"          // V-006
@@ -439,22 +440,8 @@ void MainComponent::showMenu()
 
     // V-001: visual setups
     juce::PopupMenu setups;
-    const auto currentSetup = renderer.getSetupName();
-
-    for (const auto group : render::SetupLibrary::allGroups)   // V-020: under group headings
-    {
-        const auto members = setupLibrary.getGroupMembers (group);
-
-        if (! members.empty())
-            setups.addSectionHeader (render::SetupLibrary::getGroupName (group));
-
-        for (const auto i : members)
-        {
-            const auto& name = setupLibrary.getSetups()[(size_t) i].name;
-            setups.addItem (name, true, name == currentSetup, [this, name] { selectSetup (name, true); });
-        }
-    }
-
+    SetupMenu::addSetups (setups, setupLibrary, [this] (const juce::String& name) { selectSetup (name, true); });   // V-023
+    SetupMenu::tick (setups, setupLibrary.indexOf (renderer.getSetupName()) + 1);
     setups.addSeparator();
     setups.addItem (juce::String ("Next in group\t") + SetupShortcuts::next().text, [this] { cycleSetup (1); });
     setups.addItem (juce::String ("Previous in group\t") + SetupShortcuts::previous().text, [this] { cycleSetup (-1); });

@@ -1,5 +1,7 @@
 #include "SetupComboBox.h"
 
+#include "SetupMenu.h"
+
 namespace glitter
 {
 bool SetupComboBox::refresh (const render::SetupLibrary& library)
@@ -11,21 +13,14 @@ bool SetupComboBox::refresh (const render::SetupLibrary& library)
 
     listedNames = names;
     clear (juce::dontSendNotification);
-
-    for (const auto group : render::SetupLibrary::allGroups)
-    {
-        const auto members = library.getGroupMembers (group);
-
-        if (members.empty())
-            continue;
-
-        addSectionHeading (render::SetupLibrary::getGroupName (group));
-
-        for (const auto i : members)
-            addItem (listedNames[i], i + 1);
-    }
-
+    SetupMenu::addSetups (*getRootMenu(), library);   // V-023
     return true;
+}
+
+void SetupComboBox::showPopup()
+{
+    SetupMenu::tick (*getRootMenu(), getSelectedId());   // the box itself doesn't tick submenus
+    juce::ComboBox::showPopup();
 }
 
 void SetupComboBox::showSetup (const juce::String& name)

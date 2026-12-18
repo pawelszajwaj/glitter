@@ -2,7 +2,7 @@
 
 #include <juce_core/juce_core.h>
 
-#include "Setup.h"
+#include "BuiltInSetups.h"
 
 #include <array>
 #include <optional>
@@ -10,14 +10,6 @@
 
 namespace glitter::render
 {
-/** The groups setups are listed and stepped through in (V-020). */
-enum class SetupGroup
-{
-    featured,   // built-ins with order BuiltInSetups::firstFeaturedOrder and up
-    basic,      // every other built-in
-    user        // the user's own files
-};
-
 /** Every setup the user can pick (V-001): the built-ins first (BuiltInSetups), then the
     user's own *.json files from getUserFolder(), sorted by file name.
 
@@ -59,10 +51,15 @@ public:
     const Setup* getRelative (const juce::String& name, int steps) const;
 
     //============================================================================== V-020
-    // Groups. Setups keep their library order inside a group.
+    // Groups (SetupGroup, BuiltInSetups.h). Setups keep their library order inside a group.
 
     /** Every group, in the order they are shown and cycled. */
-    static constexpr std::array<SetupGroup, 3> allGroups { SetupGroup::featured, SetupGroup::basic, SetupGroup::user };
+    static constexpr std::array allGroups { SetupGroup::featured, SetupGroup::wadaFavourites, SetupGroup::wadaTwo,
+                                            SetupGroup::wadaThree, SetupGroup::wadaFour, SetupGroup::basic, SetupGroup::user };
+
+    /** False for the groups getFromNextGroup() (Ctrl+F6) passes over: the three large Wada
+        groups. They are reached from the menu and the lists. V-023 */
+    static bool isInGroupCycle (SetupGroup group);
 
     /** The group's name as the user sees it. */
     static juce::String getGroupName (SetupGroup group);
@@ -88,8 +85,8 @@ public:
         Kept across reloads, not saved. Unknown names are ignored. */
     void rememberShown (const juce::String& name);
 
-    /** From the next group that has setups, after the named setup's: the setup last shown
-        there, or the group's first if there is none (any more). From an unknown name, the
+    /** From the next group in the cycle (isInGroupCycle()) that has setups, after the named
+        setup's: the setup last shown there, or the group's first if there is none (any more). From an unknown name, the
         first such group. nullptr if there are no setups. */
     const Setup* getFromNextGroup (const juce::String& name) const;
 

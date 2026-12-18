@@ -388,10 +388,9 @@ private:
 
         beginTest ("groups: membership follows the order number or the user's file");
         {
-            const auto all = BuiltInSetups::getAll();
-            const auto orders = BuiltInSetups::getOrders();
-            expect (all.size() == orders.size());
-            expect (std::is_sorted (orders.begin(), orders.end()));
+            const auto all = BuiltInSetups::getAllWithGroups();
+            expect (all.size() == BuiltInSetups::getAll().size());
+            expect (std::is_sorted (all.begin(), all.end(), [] (const auto& a, const auto& b) { return a.order < b.order; }));
 
             writeSetup (folder, "Alpha");
             writeSetup (folder, "Beta");
@@ -400,9 +399,13 @@ private:
             SetupLibrary library;
             library.reload (folder);
 
-            for (size_t i = 0; i < all.size(); ++i)
-                expect (library.getGroupPosition (all[i].name)->group
-                            == (orders[i] >= BuiltInSetups::firstFeaturedOrder ? SetupGroup::featured : SetupGroup::basic));
+            for (const auto& s : all)
+            {
+                expect (library.getGroupPosition (s.setup.name)->group == s.group);
+
+                if (! s.setup.name.startsWith ("Wada"))   // those choose their own: WadaSetupTests
+                    expect (s.group == (s.order >= BuiltInSetups::firstFeaturedOrder ? SetupGroup::featured : SetupGroup::basic));
+            }
 
             expect (library.getGroupPosition ("midnight")->group == SetupGroup::basic);
             expect (library.getGroupPosition ("Night Prelude")->group == SetupGroup::featured);
@@ -435,14 +438,15 @@ private:
             const auto featured = nameAt (library, library.getGroupMembers (SetupGroup::featured).front());
 
             // Nothing shown yet: each group's first.
-            expect (library.getFromNextGroup (featured)->name == "Midnight");
+            expect (library.getFromNextGroup (featured)->name == "Wada 1");   // V-023
+            expect (library.getFromNextGroup ("Wada 1")->name == "Midnight");
             expect (library.getFromNextGroup ("Midnight")->name == "Alpha");
             expect (library.getFromNextGroup ("Alpha")->name == featured, "wraps");
 
             library.rememberShown ("AURORA");
             library.rememberShown ("Beta");
             library.rememberShown ("nothing");
-            expect (library.getFromNextGroup (featured)->name == "Aurora");
+            expect (library.getFromNextGroup ("Wada 1")->name == "Aurora");
             expect (library.getFromNextGroup ("Aurora")->name == "Beta");
 
             library.reloadFolder();

@@ -12,6 +12,7 @@ set(GLITTER_APP_SOURCES
     src/app/SetupComboBox.cpp         # V-020
     src/app/SetupEditorComponent.cpp  # V-006
     src/app/SetupEditorWindow.cpp     # V-006
+    src/app/SetupMenu.cpp             # V-023
     src/app/SetupPickerComponent.cpp)   # V-001
 
 # Logic only, no GUI.
