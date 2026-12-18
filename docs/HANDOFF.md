@@ -27,6 +27,14 @@ the book's selection are unclear: settle that before Glitter is given to others.
 **Note speed is 140** in Night Prelude, the palettes and all Wada setups (user's choice, was 285).
 Use 140 for new setups of this family. The older Basic setups keep their own speeds.
 
+**A-007 and A-008 merged** (user's yes, 2026-12-18, fifth coordinator): SQ8L plays through a 32-bit
+helper (see `docs/ARCHITECTURE.md`); a missing plugin is scanned for once, not forever. The user
+played SQ8L and says it works okay. Not checked: loud sounds may clip (one peaked at +1.2 dBFS),
+writing sounds in SQ8L's own window, adding a plugin folder by hand, Linux. Before Glitter is given
+to others, check the VST2 licence question.
+A-008's worker reports that programs started by agents in the Claude app see a private copy of
+`%APPDATA%\Glitter`, so test backups there may not be the user's real settings.
+
 **Next:** nothing is agreed, so ask the user what they want. Start nothing on your own. Open ideas:
 - feedback from playing the new setups on the real piano and in fullscreen;
 - more palettes from pictures or hex values, or changes to the Wada favourites;

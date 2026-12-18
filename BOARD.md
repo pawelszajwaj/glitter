@@ -57,6 +57,8 @@
 | A-004 | Listen-only mode (audio engine fully off) | done | lane-a-audio | A-001 |
 | A-005 | Stream copy: second audio output for Discord/OBS | done | a-005-worker | A-002 |
 | A-006 | Plugin folders: pick any VST3 instrument (VST3 only) | done | a-006-worker | A-002 |
+| A-007 | Play SQ8L (32-bit, old VST) through a helper process | done | a-007-sq8l | A-006 |
+| A-008 | Scan once for a missing plugin, not forever | done | a-008-rescan | A-007 |
 
 - **A-001** *Done when:* Focusrite USB ASIO selectable, buffer size choosable, choice survives
   restart.
@@ -68,6 +70,14 @@
 - **A-006** — user-editable list of VST3 plugin folders (defaults: the standard VST3 folder,
   `D:\Music\VST`, `D:\Music\Ample Sound`), Rescan searches them all, the Instrument dropdown
   lists every VST3 instrument found. VST2 is **not** wanted (user decision).
+- **A-007** — SQ8L only; general VST2 support is still **not** wanted (user decision, 2026-12-18).
+  `SQ8L.dll` is 32-bit and takes notes the VST2 way, so a small 32-bit helper hosts it. No Steinberg
+  VST2 SDK files; check the licence question before Glitter is given to others.
+  *Done when:* SQ8L plays in Glitter like Addictive Keys (sound, its window, saved state), added
+  latency is measured, and a crash of the helper leaves Glitter running.
+  *Result:* one buffer of added latency (2.9 ms at 128 samples / 44.1 kHz). The user played it: "works okay".
+- **A-008** — if the chosen plugin is missing, Glitter scans once and shows "not found"; Rescan, adding a
+  folder or picking the plugin again makes it look once more.
 - **A-005** — ASIO bypasses the Windows audio engine, so Discord/OBS can't capture
   Glitter's sound (the Scarlett 2i2 3rd gen has no loopback). Keep playing to the user over
   ASIO (low latency) and also send a copy of the plugin output to a normal Windows output

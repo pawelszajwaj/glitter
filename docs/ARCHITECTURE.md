@@ -30,6 +30,7 @@ src/
   core/    shared types & interfaces — owned by the coordinator, changed only on request
   midi/    MIDI device input, hot-plug, optional MIDI thru            (Lane C)
   audio/   audio device (ASIO/WASAPI), VST3 hosting, plugin editor     (Lane A)
+  bridge/  GlitterBridge32.exe, the 32-bit helper that runs SQ8L       (Lane A)
   render/  OpenGL renderer: keyboard, note trails, particles, themes   (Lane B)
   app/     main window, settings UI, config persistence, fullscreen    (Lane C)
   Main.cpp
@@ -49,6 +50,20 @@ src/
   waiting on the UI.
 - The render thread drains the queue once per frame into `KeyboardState` and draws.
 - **No locks, allocations or logging on the audio thread.**
+
+### SQ8L and the 32-bit helper (Windows only)
+
+SQ8L is an old 32-bit (VST 2.3) plugin, which 64-bit Glitter cannot load. It runs in its own
+process, `GlitterBridge32.exe` (`src/bridge`, built as Win32 and placed beside `Glitter.exe`).
+
+- `audio/Sq8lFormat` finds `SQ8L.dll` in the plugin folders; `audio/Sq8lPlugin` is an ordinary
+  `juce::AudioPluginInstance` to the rest of Glitter; `audio/BridgeProcess` starts and stops the helper.
+- Notes and audio go through lock-free shared memory (`bridge/BridgeProtocol.h`; bump
+  `protocolVersion` when it changes). It adds one buffer of latency. A late or dead helper means
+  silence, never a stuck audio thread: the only wait is capped at 1 ms.
+- Only SQ8L is supported (checked by plugin ID). General VST2 hosting is not wanted. The binary
+  interface in `LegacyPluginAbi.h` was written for Glitter; don't add Steinberg's VST2 SDK files or
+  third-party replacement headers.
 
 ### Core contracts (`src/core`)
 
